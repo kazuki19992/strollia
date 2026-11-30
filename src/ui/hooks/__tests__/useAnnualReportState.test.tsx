@@ -286,7 +286,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     expect(markAnnualReportNotificationScheduled).not.toHaveBeenCalled();
   });
 
-  it('公開期間中に完了したら通知せず、すぐに availableReport と残り日数を返す', async () => {
+  it('公開期間中に完了したら完了の10秒後に通知を予約し、すぐに availableReport と残り日数を返す', async () => {
     const payload = makePayload(2026);
     (getAnnualReport as jest.Mock).mockResolvedValue({
       year: 2026,
@@ -302,7 +302,8 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     await flushPromises();
     await runNextIdle();
 
-    expect(scheduleAnnualReportNotification).not.toHaveBeenCalled();
+    // 集計中ダイアログで「準備ができたら通知でお知らせします」と案内しているため、公開期間中でも通知する
+    expect(scheduleAnnualReportNotification).toHaveBeenCalledWith(2026, new Date(2026, 11, 21, 15, 0, 10));
     expect(result.current.availableReport).toBe(payload);
     // 12/21〜1/15(当日を1と数える)
     expect(result.current.daysLeft).toBe(26);

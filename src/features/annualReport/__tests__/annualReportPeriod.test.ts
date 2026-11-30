@@ -42,7 +42,10 @@ describe('年次レポートの期間判定 annualReportPeriod', () => {
   });
   it('12/19に完了したら12/20 9:00に通知する', () =>
     expect(resolveNotificationTime(new Date(2026, 11, 19, 22), 2026, false)).toEqual(new Date(2026, 11, 20, 9, 0)));
-  it('12/20以降に完了したら通知しない', () => expect(resolveNotificationTime(new Date(2026, 11, 20, 0, 1), 2026, false)).toBeNull());
+  it('12/20以降(公開期間中)に完了したら、集計中ダイアログの案内どおり完了の10秒後に通知する', () => {
+    expect(resolveNotificationTime(new Date(2026, 11, 20, 0, 1), 2026, false)).toEqual(new Date(2026, 11, 20, 0, 1, 10));
+    expect(resolveNotificationTime(new Date(2027, 0, 15, 23, 0), 2026, false)).toEqual(new Date(2027, 0, 15, 23, 0, 10));
+  });
   it('開発用フラグ時は10秒後に通知する', () =>
     expect(resolveNotificationTime(new Date(2026, 5, 1, 12), 2026, true)).toEqual(new Date(2026, 5, 1, 12, 0, 10)));
   it('記録6日では作らず、フラグ時は作る', () => {

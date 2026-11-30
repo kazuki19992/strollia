@@ -3,8 +3,11 @@ import { toLocalDate } from '@/utils/date';
 /** 年間レポートを作成する最小の記録日数。これ未満の年はレポートを作らない。 */
 export const MIN_ACTIVE_DAYS = 7;
 
-/** 開発用フラグ有効時に、完了から通知までに空ける秒数。通知タップの流れを手早く確認するため。 */
-const DEV_NOTIFICATION_DELAY_SECONDS = 10;
+/**
+ * 完了から通知までに空ける秒数。公開期間中に完了したとき(集計中ダイアログで「通知でお知らせします」と案内しているため)と、
+ * 開発用フラグ有効時(通知タップの流れを手早く確認するため)に使う。
+ */
+const NOTIFICATION_DELAY_AFTER_COMPLETION_SECONDS = 10;
 
 /** 年間レポートの集計対象。日付は端末ローカルの `YYYY-MM-DD`。 */
 export type AnnualReportWindow = {
@@ -103,23 +106,21 @@ export function daysUntilPublishEnd(now: Date, publishEnd: Date): number {
 /**
  * 完成通知を出す時刻を決める。
  *
- * 公開前(12月20日0:00より前)に完了したら12月20日9:00に予約する。公開後に完了した場合は、
- * すでに見られる状態でアプリ内のボタンで気づけるため通知しない。
- * 開発用フラグ時は動作確認のため完了の10秒後に通知する。
+ * 公開前(12月20日0:00より前)に完了したら12月20日9:00に予約する。
+ * 公開期間中に完了した場合は、完了の10秒後に通知する。公開期間中は集計が終わるまで「集計中」ダイアログで
+ * 「準備ができたら通知でお知らせします」と案内しているため、その約束を守る。
+ * 開発用フラグ時も動作確認のため完了の10秒後に通知する。
  *
  * @param completedAt - 集計完了時刻。
  * @param year - 対象年。
  * @param alwaysAvailable - 開発用フラグ。
- * @returns 通知時刻。通知しない場合はnull。
+ * @returns 通知時刻。
  */
-export function resolveNotificationTime(completedAt: Date, year: number, alwaysAvailable: boolean): Date | null {
-  if (alwaysAvailable) {
-    return new Date(completedAt.getTime() + DEV_NOTIFICATION_DELAY_SECONDS * 1000);
-  }
-  if (completedAt < createPublishStart(year)) {
+export function resolveNotificationTime(completedAt: Date, year: number, alwaysAvailable: boolean): Date {
+  if (!alwaysAvailable && completedAt < createPublishStart(year)) {
     return new Date(year, 11, 20, 9, 0, 0, 0);
   }
-  return null;
+  return new Date(completedAt.getTime() + NOTIFICATION_DELAY_AFTER_COMPLETION_SECONDS * 1000);
 }
 
 /**

@@ -213,7 +213,6 @@ export function useAnnualReportState({
   const scheduleNotificationOnce = useCallback(async (window: AnnualReportWindow, canWrite: () => boolean) => {
     if (notificationAttemptedRef.current) return;
     const at = resolveNotificationTime(nowRef.current(), window.year, alwaysAvailableRef.current);
-    if (!at) return;
     notificationAttemptedRef.current = true;
     if (!alwaysAvailableRef.current) {
       const record = await getAnnualReport(window.year);

@@ -437,8 +437,13 @@ export type AppStateContextValue = {
   openLandmarkPack: (packId: string) => void;
   /** スポットパック詳細画面を閉じて実績一覧へ戻る。 */
   closeLandmarkPack: () => void;
-  /** 月次レポート画面へ移動する(Plusゲート付き)。 */
+  /** 月次レポート画面へ移動する(Plusゲート付き)。開いている途中の再呼び出しは無視する。 */
   openMonthlyReport: () => void;
+  /**
+   * 月次レポートを開いている途中(Plus確認・先月分の集計中)か。
+   * 集計中の連打で押した回数だけレポートが開かないよう、地図のボタンをこの間すべて無効にする。
+   */
+  isOpeningMonthlyReport: boolean;
   /** 年間レポート画面へ移動する。集計中なら「集計中」ダイアログを出し、表示できるレポートがなければ何もしない。 */
   openAnnualReport: () => void;
   /** 「集計中」ダイアログを閉じる。 */
@@ -610,6 +615,13 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
    * 未読み込み(初期値 null)のときはディープリンク等の直接到達を示す。
    */
   const loadedMonthlyReportMonthRef = useRef<string | null>(null);
+  /** 月次レポートを開いている途中か(画面のボタン無効化用)。 */
+  const [isOpeningMonthlyReport, setIsOpeningMonthlyReport] = useState(false);
+  /**
+   * 月次レポートを開いている途中かの同期フラグ。
+   * state の反映(ボタンの無効化)より前に届いた連打や通知タップも確実に弾くため、ref で判定する。
+   */
+  const isOpeningMonthlyReportRef = useRef(false);
 
   const {
     stayPlaces,
@@ -1245,6 +1257,11 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
 
   /** 月次レポート画面へ移動する。無料ユーザーはペイウォールを表示する。 */
   function openMonthlyReport(): void {
+    if (isOpeningMonthlyReportRef.current) {
+      return;
+    }
+    isOpeningMonthlyReportRef.current = true;
+    setIsOpeningMonthlyReport(true);
     // 起動直後は premiumAccessState がデフォルト値（未確定）のままの可能性があるため、
     // ボタン押下時に最新状態を取得してから判定する。
     getPremiumAccessState()
@@ -1255,6 +1272,11 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
       .catch((error: unknown) => {
         console.warn('Failed to check premium access state:', error);
         return enterMonthlyReportOrPrompt(premiumAccessState.isPlusActive);
+      })
+      .finally(() => {
+        // レポート画面へ遷移した後、またはペイウォール・アラートを出した後にボタンを戻す。
+        isOpeningMonthlyReportRef.current = false;
+        setIsOpeningMonthlyReport(false);
       });
   }
 
@@ -1643,6 +1665,7 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     openLandmarkPack,
     closeLandmarkPack,
     openMonthlyReport,
+    isOpeningMonthlyReport,
     openAnnualReport,
     closeAnnualReportAggregatingDialog,
     closeAnnualReport,

@@ -93,6 +93,11 @@ export type MapBottomDashboardProps = {
    * パネルの状態はこのコンポーネントが持つため、地図上の他の操作(ふりかえりボタンなど)を無効化したい親へ伝える。
    */
   onMapDisplayPanelVisibleChange?: (visible: boolean) => void;
+  /**
+   * すべてのボタンを押せなくするか。
+   * 月次レポートの集計中に連打されると、押した回数だけレポートが開いてしまうため、開き終わるまで操作を止める。
+   */
+  areActionsDisabled?: boolean;
   /** 現在地へ戻るハンドラ。 */
   onRecenterOnUserLocation: () => void;
   /** 日別ログ画面を開くハンドラ。 */
@@ -127,6 +132,7 @@ export function MapBottomDashboard({
   hasStayPlaces,
   showStayPlacesOnMap,
   onMapDisplayPanelVisibleChange,
+  areActionsDisabled = false,
   onRecenterOnUserLocation,
   onOpenDailyLogs,
   onOpenAchievements,
@@ -140,6 +146,14 @@ export function MapBottomDashboard({
   useEffect(() => {
     onMapDisplayPanelVisibleChange?.(isMapDisplayPanelVisible);
   }, [isMapDisplayPanelVisible, onMapDisplayPanelVisibleChange]);
+  useEffect(() => {
+    // 通知タップなどでパネルを開いたままボタンが無効になったら、パネルの中の操作もできないよう閉じる。
+    if (areActionsDisabled) {
+      setIsMapDisplayPanelVisible(false);
+    }
+  }, [areActionsDisabled]);
+  /** 表示設定パネルを開いている間か、親からボタンを止められている間は、背景の操作を受け付けない。 */
+  const areBackgroundControlsDisabled = isMapDisplayPanelVisible || areActionsDisabled;
   const { width: windowWidth } = ReactNative.useWindowDimensions();
   // Providerが無くても落ちないよう、useSafeAreaInsetsではなくContextを直接読む。
   const safeAreaInsets = useContext(SafeAreaInsetsContext) ?? NO_SAFE_AREA_INSETS;
@@ -172,16 +186,16 @@ export function MapBottomDashboard({
         {/* 横長画面で帯だけが伸びないよう、現在地ボタン・計器・ボタン列・表示パネルを上限幅のグループにまとめる。 */}
         <View pointerEvents="box-none" style={getDashboardGroupStyle(width)} testID="map-bottom-dashboard-group">
           <Animated.View
-            pointerEvents={isMapDisplayPanelVisible || isFollowingUserLocation ? 'none' : 'auto'}
+            pointerEvents={areBackgroundControlsDisabled || isFollowingUserLocation ? 'none' : 'auto'}
             style={[
               styles.recenterButtonContainer,
               { opacity: recenterButtonOpacity },
-              isMapDisplayPanelVisible && styles.mapDisplayBackgroundControlsDimmed,
+              areBackgroundControlsDisabled && styles.mapDisplayBackgroundControlsDimmed,
             ]}
           >
             <Pressable
               accessibilityLabel="現在地へ戻る"
-              disabled={isMapDisplayPanelVisible}
+              disabled={areBackgroundControlsDisabled}
               onPress={onRecenterOnUserLocation}
               style={styles.recenterButton}
             >
@@ -245,17 +259,17 @@ export function MapBottomDashboard({
 
           <View style={[styles.dashboardActionsRow, dashboardLayout.actionsRow]}>
             <View
-              pointerEvents={isMapDisplayPanelVisible ? 'none' : 'auto'}
+              pointerEvents={areBackgroundControlsDisabled ? 'none' : 'auto'}
               style={[
                 styles.dashboardNavPanel,
                 dashboardLayout.navPanel,
-                isMapDisplayPanelVisible && styles.mapDisplayBackgroundControlsDimmed,
+                areBackgroundControlsDisabled && styles.mapDisplayBackgroundControlsDimmed,
               ]}
             >
               <DashboardAction
                 icon={<Feather name="calendar" size={iconSizes.calendar} color="#ffffff" />}
                 label="日ごとの記録"
-                disabled={isMapDisplayPanelVisible}
+                disabled={areBackgroundControlsDisabled}
                 onPress={onOpenDailyLogs}
                 scale={dashboardScale}
                 styles={styles}
@@ -263,7 +277,7 @@ export function MapBottomDashboard({
               <DashboardAction
                 icon={<MaterialCommunityIcons name="trophy-outline" size={iconSizes.trophy} color="#ffffff" />}
                 label="実績"
-                disabled={isMapDisplayPanelVisible}
+                disabled={areBackgroundControlsDisabled}
                 onPress={onOpenAchievements}
                 scale={dashboardScale}
                 styles={styles}
@@ -271,7 +285,7 @@ export function MapBottomDashboard({
               <DashboardAction
                 icon={<MaterialIcons name="history" size={iconSizes.history} color="#ffffff" />}
                 label="レポートを見る"
-                disabled={isMapDisplayPanelVisible}
+                disabled={areBackgroundControlsDisabled}
                 onPress={onOpenMonthlyReport}
                 scale={dashboardScale}
                 styles={styles}
@@ -279,7 +293,7 @@ export function MapBottomDashboard({
               <DashboardAction
                 icon={<Feather name="settings" size={iconSizes.settings} color="#ffffff" />}
                 label="設定"
-                disabled={isMapDisplayPanelVisible}
+                disabled={areBackgroundControlsDisabled}
                 onPress={onOpenSettings}
                 scale={dashboardScale}
                 styles={styles}
@@ -288,8 +302,13 @@ export function MapBottomDashboard({
             <Pressable
               accessibilityLabel="マップの表示"
               accessibilityRole="button"
+              disabled={areActionsDisabled}
               onPress={() => setIsMapDisplayPanelVisible((visible) => !visible)}
-              style={[styles.dashboardMapButton, dashboardLayout.mapButton]}
+              style={[
+                styles.dashboardMapButton,
+                dashboardLayout.mapButton,
+                areActionsDisabled && styles.mapDisplayBackgroundControlsDimmed,
+              ]}
             >
               <Feather name="map" size={iconSizes.map} color="#ffffff" />
             </Pressable>

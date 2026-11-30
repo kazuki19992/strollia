@@ -30,9 +30,15 @@ export type PhotoLibrarySyncDialogProps = {
  */
 export function PhotoLibrarySyncDialog({ visible, progress, styles }: PhotoLibrarySyncDialogProps) {
   return (
-    <Dialog visible={visible} dismissible={false} swipeToClose={false} styles={styles} onClose={() => undefined}>
+    <Dialog
+      visible={visible}
+      title={PHOTO_LIBRARY_SYNC_DIALOG_TITLE}
+      dismissible={false}
+      swipeToClose={false}
+      styles={styles}
+      onClose={() => undefined}
+    >
       <View style={styles.gifRangeContent}>
-        <Text style={styles.gifProgressTitle}>{PHOTO_LIBRARY_SYNC_DIALOG_TITLE}</Text>
         <Text style={styles.gifProgressBody}>{PHOTO_LIBRARY_SYNC_DIALOG_DESCRIPTION}</Text>
         {progress === null ? (
           <IndeterminateProgressBar styles={styles} animating={visible} />

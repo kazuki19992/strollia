@@ -49,8 +49,8 @@ export const SHOW_STAY_PLACES_ON_MAP_DESCRIPTION = '滞在場所のアイコン�
  */
 export const PHOTO_LIBRARY_SCANNING_MESSAGE = '写真ライブラリの新しい写真を確認しています...';
 
-/** 写真ライブラリの全件再読み込み中に出すブロッキングダイアログの見出し。 */
-export const PHOTO_LIBRARY_SYNC_DIALOG_TITLE = '写真ライブラリを読み込んでいます...';
+/** 写真ライブラリの全件再読み込み中に出すブロッキングダイアログの見出し。改行してよい位置で区切った文節の配列。 */
+export const PHOTO_LIBRARY_SYNC_DIALOG_TITLE = ['写真ライブラリを', '読み込んでいます...'] as const;
 
 /**
  * 全件再読み込みダイアログの説明文。
@@ -203,8 +203,8 @@ export function getStoryProgressLabel(index: number, pageCount: number): string 
   return `${index + 1} / ${pageCount} ページ`;
 }
 
-/** 年間レポートの共有で、非表示範囲の滞在場所が写るときの確認ダイアログのタイトル。 */
-export const ANNUAL_REPORT_PRIVACY_DIALOG_TITLE = 'プライベートな滞在場所を隠しますか？';
+/** 年間レポートの共有で、非表示範囲の滞在場所が写るときの確認ダイアログのタイトル。改行してよい位置で区切った文節の配列。 */
+export const ANNUAL_REPORT_PRIVACY_DIALOG_TITLE = ['プライベートな', '滞在場所を', '隠しますか？'] as const;
 /** 年間レポートの共有確認ダイアログの説明文。 */
 export const ANNUAL_REPORT_PRIVACY_DIALOG_MESSAGE =
   'このページには「共有時に隠す」設定の滞在場所が含まれています。隠すと、その範囲内のルートは共有する画像に表示されません。';

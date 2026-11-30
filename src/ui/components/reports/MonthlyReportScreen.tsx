@@ -378,9 +378,15 @@ export function MonthlyReportScreen({
         </Pressable>
       </SafeAreaView>
 
-      <Dialog visible={isSharingReport} dismissible={false} swipeToClose={false} styles={dialogStyles} onClose={() => undefined}>
+      <Dialog
+        visible={isSharingReport}
+        title={['レポートを', '生成しています…']}
+        dismissible={false}
+        swipeToClose={false}
+        styles={dialogStyles}
+        onClose={() => undefined}
+      >
         <View style={dialogStyles.gifRangeContent}>
-          <Text style={dialogStyles.gifProgressTitle}>レポートを生成しています…</Text>
           <Text style={dialogStyles.gifProgressBody}>少しお待ちください。</Text>
           <IndeterminateProgressBar styles={dialogStyles} animating={isSharingReport} />
         </View>

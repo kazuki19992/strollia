@@ -308,6 +308,43 @@ export function createAchievementStyles(theme: AppTheme) {
       width: 32,
       zIndex: 3,
     },
+    /** タイトル付きダイアログの上部の行（左の空き / タイトル / ×ボタン）。 */
+    dialogHeader: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      width: '100%',
+    },
+    /** タイトルを中央に保つため、×ボタンと同じ幅を左に空ける要素。 */
+    dialogHeaderSpacer: {
+      height: 32,
+      width: 32,
+    },
+    /** タイトル行のタイトル(文節を並べる行)。長いときは×ボタンに重ならず、文節の境目で折り返す。 */
+    dialogTitle: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
+    /** タイトルの1文節分のテキスト。 */
+    dialogTitleText: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
+    /** タイトル行の中に置く×ボタン（絶対配置しない）。 */
+    dialogHeaderCloseButton: {
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderRadius: 999,
+      borderWidth: 1,
+      height: 32,
+      justifyContent: 'center',
+      width: 32,
+    },
     achievementCloseButtonIcon: {
       color: colors.text,
     },

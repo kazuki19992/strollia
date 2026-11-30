@@ -31,6 +31,12 @@ describe('年間レポート集計中の案内 AnnualReportAggregatingDialog', (
     expect(screen.getByText('スワイプで閉じる')).toBeTruthy();
   });
 
+  test('タイトルはダイアログのタイトル行に見出しとして表示する', async () => {
+    await render(<AnnualReportAggregatingDialog visible styles={styles as never} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('header', { name: ANNUAL_REPORT_AGGREGATING_DIALOG_TITLE })).toBeTruthy();
+  });
+
   test('閉じるボタンで閉じる操作を呼ぶ', async () => {
     jest.useFakeTimers();
     const onClose = jest.fn();

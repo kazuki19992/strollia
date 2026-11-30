@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Animated, LayoutAnimation, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, LayoutAnimation, Modal, PanResponder, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 
 import { AppStyles } from '@/ui/appStyles';
 import { MODAL_EXIT_TRANSITION_DURATION_MS } from '@/ui/constants/modalTransitions';
@@ -35,10 +35,22 @@ export type DialogChildHelpers = {
   pauseAutoClose: () => void;
 };
 
+/**
+ * ダイアログのタイトル。文字列か、改行してよい位置で区切った文節の配列。
+ * 配列の各要素は途中で改行せず、収まらないときだけ要素の境目で次の行へ送る。
+ */
+export type DialogTitle = string | readonly string[];
+
 /** 汎用ダイアログのprops。 */
 export type DialogProps = {
   /** 表示状態。 */
   visible: boolean;
+  /**
+   * カード上部のタイトル。渡すと×ボタンと同じ行に並べ、長いときは×に重ならず折り返す。
+   * 文節の配列で渡すと、文節の境目でだけ折り返す（日本語が単語の途中で改行されるのを防ぐ）。
+   * 渡さないときは×ボタンを従来どおりカード右上に絶対配置する（アイコンが上にあるダイアログ向け）。
+   */
+  title?: DialogTitle;
   /** 本文。関数を渡すと pauseAutoClose を受け取れる。 */
   children: ReactNode | ((helpers: DialogChildHelpers) => ReactNode);
   /** 紙吹雪を背景に表示するか。 */
@@ -70,6 +82,7 @@ export type DialogProps = {
  */
 export function Dialog({
   visible,
+  title,
   children,
   showConfetti = false,
   autoClose = false,
@@ -89,6 +102,8 @@ export function Dialog({
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
   const lastContentRef = useRef<ReactNode>(null);
+  /** 直前に表示したタイトル。退場中に親がタイトルを空にしても表示を保つために使う。 */
+  const lastTitleRef = useRef<DialogTitle | undefined>(undefined);
   const [isAutoClosePaused, setIsAutoClosePaused] = useState(false);
   const [isRendered, setIsRendered] = useState(visible);
 
@@ -291,6 +306,20 @@ export function Dialog({
     lastContentRef.current = content;
   }
   const displayedContent = content || lastContentRef.current;
+  // タイトルも中身と同じく、表示中は最新を控え、退場中に空にされたら直前の値を使う。
+  if (visible && title && title.length > 0) {
+    lastTitleRef.current = title;
+  }
+  const displayedTitle = visible ? title : title || lastTitleRef.current;
+  /** 改行してよい位置で区切ったタイトルの文節。文字列は1つの文節として扱う。 */
+  const titleSegments = displayedTitle ? (typeof displayedTitle === 'string' ? [displayedTitle] : displayedTitle) : [];
+
+  /** ×ボタン。タイトル行の中に置くか、カード右上へ絶対配置するかをスタイルで切り替える。 */
+  const renderCloseButton = (style: StyleProp<ViewStyle>) => (
+    <Pressable onPress={() => animateOut(true)} hitSlop={10} style={style} accessibilityLabel="閉じる" accessibilityRole="button">
+      <MaterialCommunityIcons name="close" size={18} color={styles.achievementCloseButtonIcon.color} />
+    </Pressable>
+  );
 
   return (
     <Modal
@@ -319,16 +348,22 @@ export function Dialog({
               },
             ]}
           >
-            {dismissible && (
-              <Pressable
-                onPress={() => animateOut(true)}
-                hitSlop={10}
-                style={styles.achievementCloseButton}
-                accessibilityLabel="閉じる"
-                accessibilityRole="button"
-              >
-                <MaterialCommunityIcons name="close" size={18} color={styles.achievementCloseButtonIcon.color} />
-              </Pressable>
+            {titleSegments.length > 0 ? (
+              <View style={styles.dialogHeader}>
+                {/* ×ボタンと同じ幅を左に空けて、タイトルをカードの中央に保つ */}
+                {dismissible && <View testID="dialog-header-spacer" style={styles.dialogHeaderSpacer} />}
+                {/* 文節ごとに別の Text を折り返し可能な行に並べ、文節の途中では改行させない */}
+                <View style={styles.dialogTitle} accessible accessibilityRole="header" accessibilityLabel={titleSegments.join('')}>
+                  {titleSegments.map((segment, index) => (
+                    <Text key={`${index}-${segment}`} style={styles.dialogTitleText}>
+                      {segment}
+                    </Text>
+                  ))}
+                </View>
+                {dismissible && renderCloseButton(styles.dialogHeaderCloseButton)}
+              </View>
+            ) : (
+              dismissible && renderCloseButton(styles.achievementCloseButton)
             )}
             {autoClose && !isAutoClosePaused && (
               <View style={styles.achievementAutoCloseTrack}>

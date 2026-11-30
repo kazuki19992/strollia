@@ -24,9 +24,8 @@ export type AnnualReportAggregatingDialogProps = {
  */
 export function AnnualReportAggregatingDialog({ visible, styles, onClose }: AnnualReportAggregatingDialogProps) {
   return (
-    <Dialog visible={visible} swipeToClose styles={styles} onClose={onClose}>
+    <Dialog visible={visible} title={ANNUAL_REPORT_AGGREGATING_DIALOG_TITLE} swipeToClose styles={styles} onClose={onClose}>
       <View style={styles.gifRangeContent}>
-        <Text style={styles.gifProgressTitle}>{ANNUAL_REPORT_AGGREGATING_DIALOG_TITLE}</Text>
         <Text style={styles.gifProgressBody}>{ANNUAL_REPORT_AGGREGATING_DIALOG_MESSAGE}</Text>
       </View>
     </Dialog>

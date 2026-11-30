@@ -208,8 +208,9 @@ export function useAnnualReportState({
    * 完了時の通知を、起動ごとに1回だけ予約する。
    * 本番では、行に予約日時が記録済みなら予約し直さない(同じ年の通知を二度届けないため。spec §7.2)。
    * 開発用フラグ時は起動ごとに行を削除して作り直すため、この記録は見ない。
+   * `canWrite` は予約日時を記録するトランザクションの中で呼び、データ削除後の記録を止める。
    */
-  const scheduleNotificationOnce = useCallback(async (window: AnnualReportWindow) => {
+  const scheduleNotificationOnce = useCallback(async (window: AnnualReportWindow, canWrite: () => boolean) => {
     if (notificationAttemptedRef.current) return;
     const at = resolveNotificationTime(nowRef.current(), window.year, alwaysAvailableRef.current);
     if (!at) return;
@@ -220,7 +221,7 @@ export function useAnnualReportState({
     }
     const scheduled = await scheduleAnnualReportNotification(window.year, at);
     if (scheduled) {
-      await markAnnualReportNotificationScheduled(window.year, at.toISOString());
+      await markAnnualReportNotificationScheduled(window.year, at.toISOString(), canWrite);
     }
   }, []);
 
@@ -252,6 +253,11 @@ export function useAnnualReportState({
     const epoch = dataEpochRef.current;
     /** 実行中にデータ削除があったか。あればループは削除時に閉じているため、状態に触れずに終わる。 */
     const isStale = () => epoch !== dataEpochRef.current;
+    /**
+     * 書き込みロックを取ったトランザクションの中で呼ぶ確認。削除の無効化(`invalidateForDataDeletion`)は
+     * 削除トランザクションの開始前に世代を進めるため、削除の後にロックを取った書き込みはここで止まる。
+     */
+    const canWrite = () => !isStale();
     try {
       const result = await runAnnualReportStep(window, progress, alwaysAvailableRef.current);
       if (isStale()) return;
@@ -264,17 +270,17 @@ export function useAnnualReportState({
       }
 
       if (result.kind === 'progressed') {
-        await saveAnnualReportProgress(window.year, result.progress);
+        await saveAnnualReportProgress(window.year, result.progress, canWrite);
         if (isStale()) return;
         scheduleStep(window, result.progress);
         return;
       }
 
       if (result.kind === 'completed') {
-        await completeAnnualReport(window.year, result.payload);
+        await completeAnnualReport(window.year, result.payload, canWrite);
         if (isStale()) return;
         applyCompletedReport(window, result.payload);
-        await scheduleNotificationOnce(window);
+        await scheduleNotificationOnce(window, canWrite);
         if (isStale()) return;
       } else {
         // 記録が少ない年はレポートを作らないため何も保存しない。前面復帰のたびに判定し直さないよう覚えておく

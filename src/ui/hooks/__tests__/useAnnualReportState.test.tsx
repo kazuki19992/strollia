@@ -164,16 +164,16 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       makeProgress(1),
       false,
     );
-    expect(saveAnnualReportProgress).toHaveBeenLastCalledWith(2026, makeProgress(2));
+    expect(saveAnnualReportProgress).toHaveBeenLastCalledWith(2026, makeProgress(2), expect.any(Function));
     expect(idleQueue).toHaveLength(1);
 
     await runNextIdle();
     expect(runAnnualReportStep).toHaveBeenCalledTimes(2);
     expect(runAnnualReportStep).toHaveBeenLastCalledWith(expect.anything(), makeProgress(2), false);
-    expect(saveAnnualReportProgress).toHaveBeenLastCalledWith(2026, makeProgress(3));
+    expect(saveAnnualReportProgress).toHaveBeenLastCalledWith(2026, makeProgress(3), expect.any(Function));
 
     await runNextIdle();
-    expect(completeAnnualReport).toHaveBeenCalledWith(2026, payload);
+    expect(completeAnnualReport).toHaveBeenCalledWith(2026, payload, expect.any(Function));
     expect(idleQueue).toHaveLength(0);
     // 12/17は公開前なのでまだ表示しない
     expect(result.current.availableReport).toBeNull();
@@ -219,7 +219,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
 
     const expectedAt = new Date(2026, 11, 20, 9, 0, 0, 0);
     expect(scheduleAnnualReportNotification).toHaveBeenCalledWith(2026, expectedAt);
-    expect(markAnnualReportNotificationScheduled).toHaveBeenCalledWith(2026, expectedAt.toISOString());
+    expect(markAnnualReportNotificationScheduled).toHaveBeenCalledWith(2026, expectedAt.toISOString(), expect.any(Function));
     // 公開(12/20 0:00)前なので、地図のボタンはまだ出さない
     expect(result.current.availableReport).toBeNull();
     expect(result.current.daysLeft).toBeNull();
@@ -356,7 +356,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     await flushPromises();
 
     // 実行中のステップは完了させて保存するが、次は予約しない
-    expect(saveAnnualReportProgress).toHaveBeenCalledWith(2026, makeProgress(2));
+    expect(saveAnnualReportProgress).toHaveBeenCalledWith(2026, makeProgress(2), expect.any(Function));
     expect(idleQueue).toHaveLength(0);
   });
 
@@ -534,7 +534,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     expect(result.current.availableReport).toBe(firstPayload);
 
     await runNextIdle();
-    expect(completeAnnualReport).toHaveBeenLastCalledWith(2026, secondPayload);
+    expect(completeAnnualReport).toHaveBeenLastCalledWith(2026, secondPayload, expect.any(Function));
     expect(result.current.availableReport).toBe(secondPayload);
     expect(scheduleAnnualReportNotification).toHaveBeenCalledTimes(1);
   });
@@ -599,7 +599,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     await emitAppState('active');
 
     await runNextIdle();
-    expect(completeAnnualReport).toHaveBeenCalledWith(2026, payload);
+    expect(completeAnnualReport).toHaveBeenCalledWith(2026, payload, expect.any(Function));
 
     await act(async () => {
       resolveRead({ year: 2026, status: 'in_progress', progress: makeProgress(12), notificationScheduledAt: null });
@@ -865,6 +865,68 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(completeAnnualReport).not.toHaveBeenCalled();
       expect(scheduleAnnualReportNotification).not.toHaveBeenCalled();
       expect(result.current.availableReport).toBeNull();
+    });
+
+    it('ロック待ちの進捗の保存は、削除の無効化のあとに書き込み可否の確認で止まる', async () => {
+      (runAnnualReportStep as jest.Mock).mockResolvedValueOnce({ kind: 'progressed', progress: makeProgress(2) });
+      // 保存は発行済みで、削除トランザクションの書き込みロックを待っている状態にする
+      (saveAnnualReportProgress as jest.Mock).mockImplementationOnce(() => new Promise(() => undefined));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 17, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      await runNextIdle();
+
+      const canWrite = (saveAnnualReportProgress as jest.Mock).mock.calls[0][2] as () => boolean;
+      expect(canWrite()).toBe(true);
+
+      await act(async () => {
+        result.current.invalidateForDataDeletion();
+      });
+
+      // 削除の後にロックを取った保存は、確認で何も書かずに終わる
+      expect(canWrite()).toBe(false);
+    });
+
+    it('ロック待ちの完成レポートの保存は、削除の無効化のあとに書き込み可否の確認で止まる', async () => {
+      (runAnnualReportStep as jest.Mock).mockResolvedValueOnce({ kind: 'completed', payload: makePayload(2026) });
+      (completeAnnualReport as jest.Mock).mockImplementationOnce(() => new Promise(() => undefined));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 21, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      await runNextIdle();
+
+      const canWrite = (completeAnnualReport as jest.Mock).mock.calls[0][2] as () => boolean;
+      expect(canWrite()).toBe(true);
+
+      await act(async () => {
+        result.current.invalidateForDataDeletion();
+      });
+
+      expect(canWrite()).toBe(false);
+    });
+
+    it('ロック待ちの通知予約日時の記録は、削除の無効化のあとに書き込み可否の確認で止まる', async () => {
+      (runAnnualReportStep as jest.Mock).mockResolvedValueOnce({ kind: 'completed', payload: makePayload(2026) });
+      (markAnnualReportNotificationScheduled as jest.Mock).mockImplementationOnce(() => new Promise(() => undefined));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 19, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      await runNextIdle();
+
+      const canWrite = (markAnnualReportNotificationScheduled as jest.Mock).mock.calls[0][2] as () => boolean;
+      expect(canWrite()).toBe(true);
+
+      await act(async () => {
+        result.current.invalidateForDataDeletion();
+      });
+
+      expect(canWrite()).toBe(false);
     });
 
     it('削除中に前面へ戻っても集計を始めず、削除の成功後の前面復帰で始める', async () => {

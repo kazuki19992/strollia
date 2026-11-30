@@ -1,4 +1,4 @@
-import { db } from '@/db/database';
+import { db, withExclusiveTransaction, type ExclusiveTransaction } from '@/db/database';
 
 import {
   ANNUAL_REPORT_PAYLOAD_VERSION,
@@ -48,59 +48,116 @@ export async function getAnnualReport(year: number): Promise<AnnualReportRecord 
 }
 
 /**
+ * 書き込みの直前に、まだ書いてよいかを返す関数。
+ * 書き込みロックを取ったトランザクションの中で呼ぶため、ここで true を返した書き込みは、
+ * 別接続の「すべてのデータを削除」と順序が入れ替わらない。
+ */
+export type AnnualReportWriteGuard = () => boolean;
+
+/** 確認を省略したときの既定値。常に書く。 */
+const ALWAYS_WRITABLE: AnnualReportWriteGuard = () => true;
+
+/**
+ * `annual_reports` への書き込みを、排他トランザクションの中で確認してから行う。
+ *
+ * 「すべてのデータを削除」は別接続の排他トランザクションで動くため、メイン接続から書くと、
+ * ロック待ちの文が削除の確定後に実行され、削除前のデータから行を作り直してしまう。
+ * ロックを取ってから `canWrite` を確かめることで、削除より先にロックを取った書き込みは削除で消え、
+ * 削除の後にロックを取った書き込みは確認で止まる。
+ * @returns 書き込んだら true、確認で止めたら false。
+ */
+async function writeIfAllowed(canWrite: AnnualReportWriteGuard, write: (txn: ExclusiveTransaction) => Promise<unknown>): Promise<boolean> {
+  let written = false;
+  await withExclusiveTransaction(async (txn) => {
+    if (!canWrite()) return;
+    await write(txn);
+    written = true;
+  });
+  return written;
+}
+
+/**
  * 集計途中の進捗を `in_progress` としてUPSERTする。
  * 完成済みの行は上書きしない(古い進捗を持つ処理が遅れて保存しても、完成したレポートを消さないため。spec §7.2)。
  * 開発用フラグ時の作り直しは、先に行を削除してから保存するためこの条件に掛からない。
+ * @param canWrite ロック取得後に呼ぶ書き込み可否の確認。false なら何も書かない。
+ * @returns 書き込んだら true。
  */
-export async function saveAnnualReportProgress(year: number, progress: AnnualReportProgress): Promise<void> {
+export async function saveAnnualReportProgress(
+  year: number,
+  progress: AnnualReportProgress,
+  canWrite: AnnualReportWriteGuard = ALWAYS_WRITABLE,
+): Promise<boolean> {
   const now = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO annual_reports (year, payload_version, status, progress_json, payload_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, NULL, ?, ?)
-     ON CONFLICT(year) DO UPDATE SET
-       payload_version = excluded.payload_version,
-       status = excluded.status,
-       progress_json = excluded.progress_json,
-       payload_json = NULL,
-       updated_at = excluded.updated_at
-     WHERE annual_reports.status <> 'completed'`,
-    year,
-    ANNUAL_REPORT_PAYLOAD_VERSION,
-    'in_progress',
-    JSON.stringify(progress),
-    now,
-    now,
+  return writeIfAllowed(canWrite, (txn) =>
+    txn.runAsync(
+      `INSERT INTO annual_reports (year, payload_version, status, progress_json, payload_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, NULL, ?, ?)
+       ON CONFLICT(year) DO UPDATE SET
+         payload_version = excluded.payload_version,
+         status = excluded.status,
+         progress_json = excluded.progress_json,
+         payload_json = NULL,
+         updated_at = excluded.updated_at
+       WHERE annual_reports.status <> 'completed'`,
+      year,
+      ANNUAL_REPORT_PAYLOAD_VERSION,
+      'in_progress',
+      JSON.stringify(progress),
+      now,
+      now,
+    ),
   );
 }
 
-/** レポートを完成として保存する。途中経過は不要になるためprogress_jsonはNULLにする。 */
-export async function completeAnnualReport(year: number, payload: AnnualReportPayloadV1): Promise<void> {
+/**
+ * レポートを完成として保存する。途中経過は不要になるためprogress_jsonはNULLにする。
+ * @param canWrite ロック取得後に呼ぶ書き込み可否の確認。false なら何も書かない。
+ * @returns 書き込んだら true。
+ */
+export async function completeAnnualReport(
+  year: number,
+  payload: AnnualReportPayloadV1,
+  canWrite: AnnualReportWriteGuard = ALWAYS_WRITABLE,
+): Promise<boolean> {
   const now = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO annual_reports (year, payload_version, status, progress_json, payload_json, created_at, updated_at)
-     VALUES (?, ?, ?, NULL, ?, ?, ?)
-     ON CONFLICT(year) DO UPDATE SET
-       payload_version = excluded.payload_version,
-       status = excluded.status,
-       progress_json = NULL,
-       payload_json = excluded.payload_json,
-       updated_at = excluded.updated_at`,
-    year,
-    ANNUAL_REPORT_PAYLOAD_VERSION,
-    'completed',
-    JSON.stringify(payload),
-    now,
-    now,
+  return writeIfAllowed(canWrite, (txn) =>
+    txn.runAsync(
+      `INSERT INTO annual_reports (year, payload_version, status, progress_json, payload_json, created_at, updated_at)
+       VALUES (?, ?, ?, NULL, ?, ?, ?)
+       ON CONFLICT(year) DO UPDATE SET
+         payload_version = excluded.payload_version,
+         status = excluded.status,
+         progress_json = NULL,
+         payload_json = excluded.payload_json,
+         updated_at = excluded.updated_at`,
+      year,
+      ANNUAL_REPORT_PAYLOAD_VERSION,
+      'completed',
+      JSON.stringify(payload),
+      now,
+      now,
+    ),
   );
 }
 
-/** 通知を予約した日時を記録する(重複予約を防ぐ)。 */
-export async function markAnnualReportNotificationScheduled(year: number, scheduledAt: string): Promise<void> {
-  await db.runAsync(
-    `UPDATE annual_reports SET notification_scheduled_at = ?, updated_at = ? WHERE year = ?`,
-    scheduledAt,
-    new Date().toISOString(),
-    year,
+/**
+ * 通知を予約した日時を記録する(重複予約を防ぐ)。
+ * @param canWrite ロック取得後に呼ぶ書き込み可否の確認。false なら何も書かない。
+ * @returns 書き込んだら true。
+ */
+export async function markAnnualReportNotificationScheduled(
+  year: number,
+  scheduledAt: string,
+  canWrite: AnnualReportWriteGuard = ALWAYS_WRITABLE,
+): Promise<boolean> {
+  return writeIfAllowed(canWrite, (txn) =>
+    txn.runAsync(
+      `UPDATE annual_reports SET notification_scheduled_at = ?, updated_at = ? WHERE year = ?`,
+      scheduledAt,
+      new Date().toISOString(),
+      year,
+    ),
   );
 }
 

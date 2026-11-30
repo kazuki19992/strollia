@@ -3,7 +3,12 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { reportInvestigatedError } from '@/config/sentry';
 import { runAnnualReportStep } from '@/features/annualReport/annualReportAggregator';
-import { cancelAnnualReportNotification, scheduleAnnualReportNotification } from '@/features/annualReport/annualReportNotificationService';
+import {
+  cancelAnnualReportNotification,
+  scheduleAnnualReportNotification,
+  scheduleAnnualReportReminder,
+} from '@/features/annualReport/annualReportNotificationService';
+import { getDailyDistanceRows } from '@/features/annualReport/annualReportQueries';
 import {
   completeAnnualReport,
   deleteAnnualReport,
@@ -39,8 +44,24 @@ jest.mock('@/features/annualReport/annualReportAggregator', () => ({
 
 jest.mock('@/features/annualReport/annualReportNotificationService', () => ({
   scheduleAnnualReportNotification: jest.fn().mockResolvedValue(true),
+  scheduleAnnualReportReminder: jest.fn().mockResolvedValue(true),
   cancelAnnualReportNotification: jest.fn().mockResolvedValue(undefined),
 }));
+
+// お久しぶり通知の記録日数の読み込み。既定は記録なし(予約しない)にし、既存の集計の検証に影響させない
+jest.mock('@/features/annualReport/annualReportQueries', () => ({
+  ...jest.requireActual('@/features/annualReport/annualReportQueries'),
+  getDailyDistanceRows: jest.fn(),
+}));
+
+/** 指定日数ぶんの記録日(1月1日から連続)を作る。 */
+function makeDailyRows(days: number): { localDate: string; pointCount: number; distanceMeters: number | null }[] {
+  return Array.from({ length: days }, (_, index) => ({
+    localDate: `2026-01-${String(index + 1).padStart(2, '0')}`,
+    pointCount: 10,
+    distanceMeters: 100,
+  }));
+}
 
 /** 次に実行を待っているアイドルコールバック。ステップ間でUIへ制御を返す挙動を手動で進めるために溜める。 */
 let idleQueue: { id: number; callback: () => void }[] = [];
@@ -122,6 +143,8 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
     });
     (getAnnualReport as jest.Mock).mockResolvedValue(null);
+    (getDailyDistanceRows as jest.Mock).mockResolvedValue([]);
+    (scheduleAnnualReportReminder as jest.Mock).mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -1326,6 +1349,119 @@ describe('年間レポート状態hook useAnnualReportState', () => {
 
       expect(result.current.isAggregating).toBe(false);
       expect(result.current.daysLeft).toBeNull();
+    });
+  });
+
+  describe('お久しぶり通知の予約', () => {
+    it('12/1・記録7日・未完成なら12/20 9:00で1回だけ予約し、前面復帰しても予約し直さない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 1, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(getDailyDistanceRows).toHaveBeenCalledWith('2026-01-01', '2026-12-01');
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledWith(2026, new Date(2026, 11, 20, 9, 0, 0, 0));
+
+      await emitAppState('background');
+      await emitAppState('active');
+
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+    });
+
+    it('記録が6日なら予約しない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(6));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 1, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
+    it('レポートが完成済みなら予約しない(完成通知を上書きしない)', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+      (getAnnualReport as jest.Mock).mockResolvedValue(completedRecord(makePayload(2026)));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 18, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
+    it('完成通知の予約日時が記録済みなら予約しない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+      (getAnnualReport as jest.Mock).mockResolvedValue({
+        year: 2026,
+        status: 'in_progress',
+        progress: makeProgress(5),
+        notificationScheduledAt: '2026-12-20T00:00:00.000Z',
+      });
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 18, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
+    it('12/20 10:00(公開初日の9:00以降)は予約しない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 20, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
+    it('開発用フラグ時は予約しない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 1, 10), alwaysAvailable: true }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
+    it('予約処理が失敗しても例外を記録してアプリを止めない', async () => {
+      (getDailyDistanceRows as jest.Mock).mockRejectedValue(new Error('db error'));
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 1, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+      expect(reportInvestigatedError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ context: expect.objectContaining({ stage: 'reminder' }) }),
+      );
+    });
+
+    it('お久しぶり通知の予約が保留中に集計が完了しても、完成通知はその解決後に予約する', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+      let resolveReminder: (value: boolean) => void = () => undefined;
+      (scheduleAnnualReportReminder as jest.Mock).mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          resolveReminder = resolve;
+        }),
+      );
+      (runAnnualReportStep as jest.Mock).mockResolvedValueOnce({ kind: 'completed', payload: makePayload(2026) });
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 18, 10), alwaysAvailable: false }));
+      await flushPromises();
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+
+      await runNextIdle();
+      expect(completeAnnualReport).toHaveBeenCalled();
+      // お久しぶり通知の予約が終わるまで完成通知は予約しない(あとから上書きされないため)
+      expect(scheduleAnnualReportNotification).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveReminder(true);
+      });
+      await flushPromises();
+
+      expect(scheduleAnnualReportNotification).toHaveBeenCalledWith(2026, new Date(2026, 11, 20, 9, 0, 0, 0));
+      expect((scheduleAnnualReportReminder as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        (scheduleAnnualReportNotification as jest.Mock).mock.invocationCallOrder[0],
+      );
     });
   });
 });

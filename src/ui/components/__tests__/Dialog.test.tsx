@@ -1,4 +1,4 @@
-import { PanResponder, Platform, Text } from 'react-native';
+import { PanResponder, Platform, StyleSheet, Text } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 import { createStyles } from '@/ui/appStyles';
@@ -264,5 +264,78 @@ describe('Dialog onExited', () => {
     await closeFromParent(onExited);
 
     expect(onExited).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Dialog タイトル行', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('title を渡すと見出しとして表示し、閉じるボタンで onClose を呼ぶ', async () => {
+    const onClose = jest.fn();
+    await render(
+      <Dialog visible title="プライベートな滞在場所を隠しますか？" styles={styles} onClose={onClose}>
+        <Text>本文</Text>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('header')).toHaveTextContent('プライベートな滞在場所を隠しますか？');
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('閉じる'));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('title を渡したとき閉じるボタンは絶対配置にせずタイトルと同じ行に置く', async () => {
+    await render(
+      <Dialog visible title="タイトル" styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>,
+    );
+
+    const style = StyleSheet.flatten(screen.getByLabelText('閉じる').props.style);
+    expect(style?.position).not.toBe('absolute');
+  });
+
+  it('title と dismissible=false のときはタイトルだけを表示し、閉じるボタンも左の空きも置かない', async () => {
+    await render(
+      <Dialog visible title="タイトル" dismissible={false} swipeToClose={false} styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('header')).toHaveTextContent('タイトル');
+    expect(screen.queryByLabelText('閉じる')).toBeNull();
+    expect(screen.queryByTestId('dialog-header-spacer')).toBeNull();
+  });
+
+  it('title を渡さないときは従来どおり閉じるボタンを絶対配置する', async () => {
+    await render(
+      <Dialog visible styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>,
+    );
+
+    const style = StyleSheet.flatten(screen.getByLabelText('閉じる').props.style);
+    expect(style?.position).toBe('absolute');
+    expect(screen.queryByRole('header')).toBeNull();
+  });
+
+  it('閉じる途中(退場アニメーション中)に title を空にしても直前のタイトルを保持する', async () => {
+    const view = (visible: boolean, title?: string) => (
+      <Dialog visible={visible} title={title} styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>
+    );
+    const { rerender } = await render(view(true, '生成中'));
+    await rerender(view(false, undefined));
+
+    expect(screen.getByRole('header')).toHaveTextContent('生成中');
   });
 });

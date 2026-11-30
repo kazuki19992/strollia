@@ -6,6 +6,7 @@ import {
   cancelAnnualReportNotification,
   parseAnnualReportNotification,
   scheduleAnnualReportNotification,
+  scheduleAnnualReportReminder,
   setupAnnualReportNotificationChannel,
 } from '@/features/annualReport/annualReportNotificationService';
 
@@ -120,6 +121,50 @@ describe('年間レポート通知 annualReportNotificationService', () => {
       (Notifications.scheduleNotificationAsync as jest.Mock).mockRejectedValue(new Error('fail'));
 
       await expect(scheduleAnnualReportNotification(2026, at)).resolves.toBe(false);
+    });
+  });
+
+  describe('scheduleAnnualReportReminder(お久しぶり通知)', () => {
+    const at = new Date(2026, 11, 20, 9, 0, 0);
+
+    it('権限があれば完成通知と同じ識別子でお久しぶり通知を予約し true を返す', async () => {
+      await expect(scheduleAnnualReportReminder(2026, at)).resolves.toBe(true);
+
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
+        identifier: 'annual-report-2026',
+        content: {
+          title: 'お久しぶりです！',
+          body: '今年の移動をふりかえりませんか？',
+          data: { screen: 'annualReport', year: 2026 },
+          channelId: 'annual-reports',
+        },
+        trigger: { type: 'date', date: at },
+      });
+    });
+
+    it('予約の前に同じ識別子の予約を取り消す', async () => {
+      await scheduleAnnualReportReminder(2026, at);
+
+      expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('annual-report-2026');
+      expect((Notifications.cancelScheduledNotificationAsync as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        (Notifications.scheduleNotificationAsync as jest.Mock).mock.invocationCallOrder[0],
+      );
+    });
+
+    it('権限がなければ予約せず、許可も求めずに false を返す', async () => {
+      (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
+
+      await expect(scheduleAnnualReportReminder(2026, at)).resolves.toBe(false);
+
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+      expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    });
+
+    it('予約した通知のデータは既存のタップ処理で年間レポート通知として扱える', async () => {
+      await scheduleAnnualReportReminder(2026, at);
+
+      const request = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
+      expect(parseAnnualReportNotification(request.content.data)).toEqual({ year: 2026 });
     });
   });
 

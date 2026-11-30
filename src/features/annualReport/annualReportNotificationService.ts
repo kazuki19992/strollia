@@ -30,17 +30,24 @@ export async function setupAnnualReportNotificationChannel(): Promise<void> {
   });
 }
 
+/** 年間レポート通知の文言。完成通知とお久しぶり通知で差し替える。 */
+type AnnualReportNotificationText = { title: string; body: string };
+
 /**
- * 年間レポートの完成通知を指定日時に予約する。
+ * 年間レポートの通知を、年ごとの枠(識別子 `annual-report-{year}`)へ指定日時に予約する。
  *
  * - 通知権限がなければ予約しない。この機能のために権限リクエストは行わない（既存の許可状態だけを見る）。
- * - 同じ年の予約が残っていれば取り消して置き換える（アプリ再起動などでの二重通知を避ける）。
+ * - 同じ年の予約が残っていれば取り消して置き換える（アプリ再起動などでの二重通知を避け、
+ *   完成通知とお久しぶり通知が同じ枠で差し替わるようにする）。
  *
- * @param year レポート対象年
- * @param at 通知を出す日時
  * @returns 予約できた場合 true。権限なし・失敗時は false
  */
-export async function scheduleAnnualReportNotification(year: number, at: Date): Promise<boolean> {
+async function scheduleAnnualReportSlot(
+  year: number,
+  at: Date,
+  text: AnnualReportNotificationText,
+  failureLabel: string,
+): Promise<boolean> {
   try {
     const permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted) {
@@ -52,8 +59,8 @@ export async function scheduleAnnualReportNotification(year: number, at: Date): 
     await Notifications.scheduleNotificationAsync({
       identifier,
       content: {
-        title: '今年をふりかえりませんか？',
-        body: `${year}年の年間レポートを作りました！`,
+        title: text.title,
+        body: text.body,
         data: { screen: ANNUAL_REPORT_NOTIFICATION_SCREEN, year },
         channelId: ANNUAL_REPORT_NOTIFICATION_CHANNEL_ID,
       } as Notifications.NotificationContentInput & { channelId: string },
@@ -61,9 +68,46 @@ export async function scheduleAnnualReportNotification(year: number, at: Date): 
     });
     return true;
   } catch (error: unknown) {
-    console.warn('Failed to schedule annual report notification:', error);
+    console.warn(`Failed to schedule ${failureLabel}:`, error);
     return false;
   }
+}
+
+/**
+ * 年間レポートの完成通知を指定日時に予約する。
+ *
+ * 権限確認と同じ年の予約の置き換えは `scheduleAnnualReportSlot` と同じ。
+ *
+ * @param year レポート対象年
+ * @param at 通知を出す日時
+ * @returns 予約できた場合 true。権限なし・失敗時は false
+ */
+export async function scheduleAnnualReportNotification(year: number, at: Date): Promise<boolean> {
+  return scheduleAnnualReportSlot(
+    year,
+    at,
+    { title: '今年をふりかえりませんか？', body: `${year}年の年間レポートを作りました！` },
+    'annual report notification',
+  );
+}
+
+/**
+ * 公開初日までに集計が終わらなかった人向けの「お久しぶりです！」通知を予約する。
+ *
+ * 完成通知と同じ枠に予約するため、集計が先に終われば完成通知の予約がこれを上書きする。
+ * タップ時のデータも完成通知と同じ形にし、既存のタップ処理に乗せる。
+ *
+ * @param year レポート対象年
+ * @param at 通知を出す日時(通常は12月20日9:00)
+ * @returns 予約できた場合 true。権限なし・失敗時は false
+ */
+export async function scheduleAnnualReportReminder(year: number, at: Date): Promise<boolean> {
+  return scheduleAnnualReportSlot(
+    year,
+    at,
+    { title: 'お久しぶりです！', body: '今年の移動をふりかえりませんか？' },
+    'annual report reminder',
+  );
 }
 
 /**

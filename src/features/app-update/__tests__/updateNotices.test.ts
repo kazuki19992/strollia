@@ -24,12 +24,20 @@ describe('アプリ更新通知定義', () => {
     expect(resolveCurrentAppUpdateNotice(null, '1.3.0')).toBeNull();
   });
 
-  test('v1.2.0の更新通知は承認済みの重要順で定義されている', () => {
+  test('v1.3.0の更新通知は承認済みの重要順で定義されている', () => {
     expect(LATEST_UPDATE_NOTICE).toEqual({
-      version: '1.2.0',
+      version: '1.3.0',
       kind: 'feature',
-      items: ['滞在場所機能を追加', '地図・写真などアプリの高速化', 'GPX取込を高速化'],
+      items: ['iPad・iPhone Duoに対応', 'スタンプラリーを追加', '日ごとの高度グラフを追加', 'iOS 27に対応'],
     });
+  });
+
+  test('v1.3.0の更新通知は期間限定で公開前の年間レポートに触れない', () => {
+    expect(LATEST_UPDATE_NOTICE?.items.some((item) => item.includes('年間'))).toBe(false);
+  });
+
+  test('v1.3.0の更新通知はアプリ版が一致すれば表示内容の制約を満たして解決される', () => {
+    expect(resolveCurrentAppUpdateNotice(LATEST_UPDATE_NOTICE, '1.3.0')).toBe(LATEST_UPDATE_NOTICE);
   });
 
   test('種別から固定の見出しと内容欄見出しを導出する', () => {

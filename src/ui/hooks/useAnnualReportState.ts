@@ -4,14 +4,21 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { reportInvestigatedError } from '@/config/sentry';
 import { developmentFlags } from '@/config/developmentFlags';
 import { createInitialProgress, normalizeAnnualReportProgress, runAnnualReportStep } from '@/features/annualReport/annualReportAggregator';
-import { cancelAnnualReportNotification, scheduleAnnualReportNotification } from '@/features/annualReport/annualReportNotificationService';
+import {
+  cancelAnnualReportNotification,
+  scheduleAnnualReportNotification,
+  scheduleAnnualReportReminder,
+} from '@/features/annualReport/annualReportNotificationService';
 import {
   daysUntilPublishEnd,
   isPublishPeriod,
+  MIN_ACTIVE_DAYS,
   resolveAggregationWindow,
   resolveNotificationTime,
+  resolveReminderSchedule,
   type AnnualReportWindow,
 } from '@/features/annualReport/annualReportPeriod';
+import { getDailyDistanceRows } from '@/features/annualReport/annualReportQueries';
 import {
   completeAnnualReport,
   deleteAnnualReport,
@@ -21,6 +28,7 @@ import {
 } from '@/features/annualReport/annualReportRepository';
 import type { AnnualReportPayloadV1, AnnualReportProgress } from '@/features/annualReport/annualReportTypes';
 import { resolveAppStateStatus } from '@/ui/appStateStatus';
+import { toLocalDate } from '@/utils/date';
 
 /** Sentry の `investigation_area` タグに入れる値。 */
 const SENTRY_AREA = 'annual_report';
@@ -100,6 +108,26 @@ function reportSafely(error: unknown, context: Record<string, unknown>): void {
   }
 }
 
+/**
+ * 公開初日(12/20 9:00)向けの「お久しぶりです！」通知を、条件を満たすときだけ予約する。
+ *
+ * 集計が公開初日に間に合わない人にも通知を届けるため、完成通知と同じ枠へ先に予約しておく。
+ * 集計が先に終われば完成通知の予約が同じ枠を上書きする。
+ * 次のいずれかなら予約しない: 開発用フラグ時・12/20 9:00 以降・記録日数が `MIN_ACTIVE_DAYS` 未満(レポートが作られない)・
+ * 完成済みまたは完成通知を予約済み(完成通知を上書きしないため)。
+ * 記録日数の確認を先に行うのは、多くの起動で済む軽い判定から始め、レポートの行を読む回数を減らすため。
+ */
+async function scheduleReminderIfNeeded(now: Date, alwaysAvailable: boolean): Promise<void> {
+  if (alwaysAvailable) return;
+  const schedule = resolveReminderSchedule(now);
+  if (!schedule) return;
+  const rows = await getDailyDistanceRows(`${schedule.year}-01-01`, toLocalDate(now));
+  if (rows.length < MIN_ACTIVE_DAYS) return;
+  const record = await getAnnualReport(schedule.year);
+  if (record?.status === 'completed' || record?.notificationScheduledAt) return;
+  await scheduleAnnualReportReminder(schedule.year, schedule.at);
+}
+
 /** UI が空いたときに呼ぶコールバックを予約し、取り消し関数を返す。 */
 function scheduleWhenIdle(callback: () => void): () => void {
   // RN 0.88 では InteractionManager が削除されたため、推奨される requestIdleCallback を使う
@@ -120,6 +148,7 @@ function scheduleWhenIdle(callback: () => void): () => void {
  * - ステップは常に1つずつしか実行しない。前面復帰が重なっても二重に走らせず、
  *   読み込み中にループが進んだ評価の古い記録で、完成済みの行を上書きしない(spec §7.2)。
  * - 例外は Sentry へ記録し、そのセッション中は再試行しない。記録日数不足の年も、そのセッション中は再集計しない。
+ * - 起動初期化の完了後に1回だけ、公開初日に間に合わない人向けの「お久しぶりです！」通知を予約する(完成通知と同じ枠)。
  * - 開発用フラグ時は、起動ごとに1回と、画面の開閉時に保存データを削除して作り直す(spec §10.1)。
  *   通知の予約は起動ごとに1回だけにする(閉じるたびに通知が届くのを避けるため)。
  */
@@ -156,6 +185,11 @@ export function useAnnualReportState({
   const launchResetDoneRef = useRef(false);
   /** この起動中に通知の予約を試みたか(起動ごとに1回だけ予約するため)。 */
   const notificationAttemptedRef = useRef(false);
+  /**
+   * この起動中の「お久しぶりです！」通知の予約処理。起動ごとに1回だけ始める。
+   * 完成通知の予約はこれを待ってから行い、あとから「お久しぶりです！」が完成通知を上書きしないようにする。
+   */
+  const reminderPromiseRef = useRef<Promise<void> | null>(null);
   /** 進行中のループに、最初からのやり直しを求めているか(開発用フラグ時の閉じる操作)。 */
   const restartRequestedRef = useRef(false);
   /**
@@ -207,6 +241,7 @@ export function useAnnualReportState({
   /**
    * 完了時の通知を、起動ごとに1回だけ予約する。
    * 本番では、行に予約日時が記録済みなら予約し直さない(同じ年の通知を二度届けないため。spec §7.2)。
+   * 同じ起動中の「お久しぶりです！」の予約処理が終わってから予約する(同じ枠を完成通知で最後に上書きするため)。
    * 開発用フラグ時は起動ごとに行を削除して作り直すため、この記録は見ない。
    * `canWrite` は予約日時を記録するトランザクションの中で呼び、データ削除後の記録を止める。
    */
@@ -214,6 +249,8 @@ export function useAnnualReportState({
     if (notificationAttemptedRef.current) return;
     const at = resolveNotificationTime(nowRef.current(), window.year, alwaysAvailableRef.current);
     notificationAttemptedRef.current = true;
+    // 同じ枠への「お久しぶりです！」の予約が後から終わって完成通知を上書きしないよう、その完了を待つ(失敗は握りつぶし済み)
+    await reminderPromiseRef.current;
     if (!alwaysAvailableRef.current) {
       const record = await getAnnualReport(window.year);
       if (record?.notificationScheduledAt) return;
@@ -403,6 +440,12 @@ export function useAnnualReportState({
 
   useEffect(() => {
     if (!isReady) return;
+    if (reminderPromiseRef.current === null) {
+      // 起動初期化の完了後に1回だけ予約する。例外は記録してアプリを止めない
+      reminderPromiseRef.current = scheduleReminderIfNeeded(nowRef.current(), alwaysAvailableRef.current).catch((error: unknown) => {
+        reportSafely(error, { stage: 'reminder' });
+      });
+    }
     runEvaluate();
   }, [isReady, runEvaluate]);
 

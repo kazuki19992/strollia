@@ -4,6 +4,7 @@ import {
   meetsMinimumActiveDays,
   resolveAggregationWindow,
   resolveNotificationTime,
+  resolveReminderSchedule,
 } from '@/features/annualReport/annualReportPeriod';
 
 // 共通セットアップ(jest/setupAnnualReportPeriodMock.js)の期間判定モックを外し、実装を使う
@@ -52,5 +53,14 @@ describe('年次レポートの期間判定 annualReportPeriod', () => {
     expect(meetsMinimumActiveDays(6, false)).toBe(false);
     expect(meetsMinimumActiveDays(7, false)).toBe(true);
     expect(meetsMinimumActiveDays(0, true)).toBe(true);
+  });
+
+  describe('resolveReminderSchedule(お久しぶり通知の予約日時)', () => {
+    it('12月20日8:59なら当年の12月20日9:00を返す', () =>
+      expect(resolveReminderSchedule(new Date(2026, 11, 20, 8, 59))).toEqual({ year: 2026, at: new Date(2026, 11, 20, 9, 0, 0, 0) }));
+    it('12月20日9:00ちょうどは予約しない(null)', () => expect(resolveReminderSchedule(new Date(2026, 11, 20, 9, 0))).toBeNull());
+    it('12月31日は予約しない(null)', () => expect(resolveReminderSchedule(new Date(2026, 11, 31))).toBeNull());
+    it('1月1日なら同じ年の12月20日9:00を返す', () =>
+      expect(resolveReminderSchedule(new Date(2026, 0, 1))).toEqual({ year: 2026, at: new Date(2026, 11, 20, 9, 0, 0, 0) }));
   });
 });

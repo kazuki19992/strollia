@@ -118,9 +118,30 @@ export function daysUntilPublishEnd(now: Date, publishEnd: Date): number {
  */
 export function resolveNotificationTime(completedAt: Date, year: number, alwaysAvailable: boolean): Date {
   if (!alwaysAvailable && completedAt < createPublishStart(year)) {
-    return new Date(year, 11, 20, 9, 0, 0, 0);
+    return createPublishDayNotificationTime(year);
   }
   return new Date(completedAt.getTime() + NOTIFICATION_DELAY_AFTER_COMPLETION_SECONDS * 1000);
+}
+
+/** 公開初日の通知時刻(12月20日9:00)を作る。完成通知とお久しぶり通知が同じ時刻に揃うよう共通にする。 */
+function createPublishDayNotificationTime(year: number): Date {
+  return new Date(year, 11, 20, 9, 0, 0, 0);
+}
+
+/**
+ * 「お久しぶりです！」通知を予約する年と日時を決める。
+ *
+ * 集計はアプリ前面でしか進まないため、公開初日までに集計が終わらない人には完成通知が届かない。
+ * その人にも公開初日に届くよう、当年の12月20日9:00を予約時刻にする。集計が先に終われば完成通知が同じ枠を上書きする。
+ * 9:00ちょうど以降は過去の時刻になるため予約しない。
+ *
+ * @param now - 現在時刻。
+ * @returns 対象年と予約日時。予約しない時期ならnull。
+ */
+export function resolveReminderSchedule(now: Date): { year: number; at: Date } | null {
+  const year = now.getFullYear();
+  const at = createPublishDayNotificationTime(year);
+  return now < at ? { year, at } : null;
 }
 
 /**

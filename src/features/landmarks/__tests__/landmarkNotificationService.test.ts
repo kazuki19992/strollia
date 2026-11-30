@@ -78,6 +78,20 @@ describe('スポット到達通知 landmarkNotificationService', () => {
     expect(request.content.body).toContain('日本三名瀑 1/3');
   });
 
+  it('パック進捗の集計に失敗しても、スポット名だけでスポット到達通知を1回送る', async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+    (getPackCountedLandmarkSpotIds as jest.Mock).mockRejectedValue(new Error('db locked'));
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await notifyLandmarkSpotArrival(KEGON_ID);
+
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    const [[request]] = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls;
+    expect(request.content.body).toBe('華厳の滝に到達しました');
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
   it('進捗は到達記録を取り直した結果で数える', async () => {
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
     (getPackCountedLandmarkSpotIds as jest.Mock).mockResolvedValue(new Set([KEGON_ID, NACHI_ID]));

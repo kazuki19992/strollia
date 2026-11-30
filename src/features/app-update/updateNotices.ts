@@ -21,9 +21,10 @@ const KIND_TEXT = {
 
 /** 現行リリースに対応する更新通知。未提供のリリースではnullを維持する。 */
 export const LATEST_UPDATE_NOTICE: AppUpdateNotice | null = {
-  version: '1.2.0',
+  version: '1.3.0',
   kind: 'feature',
-  items: ['滞在場所機能を追加', '地図・写真などアプリの高速化', 'GPX取込を高速化'],
+  // 年間レポートは公開時期(12月20日)まで秘密にするため載せない
+  items: ['iPad・iPhone Duoに対応', 'スタンプラリーを追加', '日ごとの高度グラフを追加', 'iOS 27に対応'],
 };
 
 /** SQLiteのapp_settingsに保存する、更新通知の最終既読版キー。 */

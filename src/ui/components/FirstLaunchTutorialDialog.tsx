@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, Switch, Text, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
 
+import type { AppTheme } from '@/theme/theme';
 import type { AppStyles } from '@/ui/appStyles';
 import { CRASH_REPORTING_TOGGLE_LABEL, CRASH_REPORTING_TUTORIAL_PARAGRAPHS, CRASH_REPORTING_TUTORIAL_TITLE } from '@/ui/appText';
 import { animateDialogResize, Dialog } from './Dialog';
@@ -45,6 +46,8 @@ export type FirstLaunchTutorialDialogProps = {
   visible: boolean;
   /** 画面共通スタイル。 */
   styles: AppStyles;
+  /** 現在テーマ。不具合レポートのスイッチを設定画面と同じアプリカラーにするために使う。 */
+  theme: AppTheme;
   /** 最終ステップの完了ボタン文言。 */
   completionButtonLabel?: string;
   /** チュートリアル完了時に呼ぶ。 */
@@ -116,6 +119,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
 export function FirstLaunchTutorialDialog({
   visible,
   styles,
+  theme,
   completionButtonLabel = '地図で確認する',
   onComplete,
   crashReportingEnabled,
@@ -184,6 +188,8 @@ export function FirstLaunchTutorialDialog({
             accessibilityRole="switch"
             value={crashReportingEnabled}
             onValueChange={onUpdateCrashReportingEnabled}
+            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+            thumbColor="#ffffff"
           />
         </View>
       )}

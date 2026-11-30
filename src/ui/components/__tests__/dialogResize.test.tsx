@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 import { animateDialogResize } from '@/ui/components/Dialog';
 import { FirstLaunchTutorialDialog } from '@/ui/components/FirstLaunchTutorialDialog';
+import { lightTheme } from '@/theme/theme';
 
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@/ui/components/ConfettiOverlay', () => ({ ConfettiOverlay: () => null }));
@@ -41,6 +42,7 @@ describe('FirstLaunchTutorialDialog のサイズ変化アニメーション', ()
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={() => undefined}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={() => undefined}

@@ -153,6 +153,11 @@ export type MapScreenProps = {
   annualReportDaysLeft?: number | null;
   /** 年間レポート(ストーリー)を開くハンドラ。 */
   onOpenAnnualReport?: () => void;
+  /**
+   * 地図画面のすべてのボタンを押せなくするか。
+   * 月次レポートを開いている途中(集計中)に連打され、押した回数だけ開くのを防ぐために使う。
+   */
+  areActionsDisabled?: boolean;
   /** 位置情報権限要求ハンドラ。 */
   onRequestLocationPermission: () => void;
   /** 現在地へ戻るハンドラ。 */
@@ -208,6 +213,7 @@ export function MapScreen({
   isAnnualReportAvailable = false,
   annualReportDaysLeft = null,
   onOpenAnnualReport,
+  areActionsDisabled = false,
   onRequestLocationPermission,
   onRecenterOnUserLocation,
   onCustomIconError,
@@ -339,7 +345,7 @@ export function MapScreen({
         */}
         {isAnnualReportAvailable && (
           <View
-            pointerEvents={isMapDisplayPanelVisible ? 'none' : 'box-none'}
+            pointerEvents={isMapDisplayPanelVisible || areActionsDisabled ? 'none' : 'box-none'}
             // Androidはセーフエリアが効かないため、ステータスバーの高さ分だけ下げる
             style={[
               styles.badgeFloatingButtonContainer,
@@ -350,7 +356,7 @@ export function MapScreen({
               label={ANNUAL_REPORT_MAP_BUTTON_LABEL}
               badgeText={annualReportDaysLeft === null ? null : formatAnnualReportMapButtonBadge(annualReportDaysLeft)}
               accessibilityLabel={formatAnnualReportMapButtonAccessibilityLabel(annualReportDaysLeft)}
-              disabled={isMapDisplayPanelVisible}
+              disabled={isMapDisplayPanelVisible || areActionsDisabled}
               onPress={() => onOpenAnnualReport?.()}
               styles={styles}
             />
@@ -376,7 +382,13 @@ export function MapScreen({
             <Text {...FIXED_MAP_UI_TEXT_PROPS} style={styles.permissionText}>
               バックグラウンドでGPSログを残すには、位置情報を常に許可してください。
             </Text>
-            <Pressable onPress={onRequestLocationPermission} style={styles.permissionButton}>
+            <Pressable
+              accessibilityLabel={shouldOpenSettingsForPermission ? '設定を開く' : '続ける'}
+              accessibilityRole="button"
+              disabled={areActionsDisabled}
+              onPress={onRequestLocationPermission}
+              style={[styles.permissionButton, areActionsDisabled && styles.mapDisplayBackgroundControlsDimmed]}
+            >
               <Text {...FIXED_MAP_UI_TEXT_PROPS} style={styles.permissionButtonText}>
                 {shouldOpenSettingsForPermission ? '設定を開く' : '続ける'}
               </Text>
@@ -425,6 +437,7 @@ export function MapScreen({
 
         <MapBottomDashboard
           onMapDisplayPanelVisibleChange={setIsMapDisplayPanelVisible}
+          areActionsDisabled={areActionsDisabled}
           styles={styles}
           theme={theme}
           mapType={mapType}

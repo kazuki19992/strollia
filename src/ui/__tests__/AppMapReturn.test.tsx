@@ -2633,6 +2633,55 @@ describe('App 地図復帰時の表示範囲復元', () => {
     expect((getLocationPointsByMonth as jest.Mock).mock.calls.length).toBe(1);
   });
 
+  test('月次レポートを開いている途中は地図のボタンを無効にし、連打しても1回だけ開く', async () => {
+    (getDailyLogs as jest.Mock).mockResolvedValueOnce([previousMonthDailyLog()]);
+    (getPremiumAccessState as jest.Mock).mockResolvedValue({ isPlusActive: true, entitlementId: 'strollia_plus' });
+    let resolvePoints: (points: LocationPoint[]) => void = () => undefined;
+    (getLocationPointsByMonth as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<LocationPoint[]>((resolve) => {
+          resolvePoints = resolve;
+        }),
+    );
+
+    await renderRouter('src/app');
+    await flushPromises();
+    expect(mockLatestMapScreenProps.areActionsDisabled).toBe(false);
+
+    await fireEvent.press(screen.getByLabelText('月次レポート'));
+    await flushPromises();
+    // 集計(先月分ポイントの読み込み)中はボタンを無効にする
+    expect(mockLatestMapScreenProps.areActionsDisabled).toBe(true);
+
+    // 無効化が画面へ届く前の連打も、Provider側で受け付けない
+    mockLatestMapScreenProps.onOpenMonthlyReport();
+    mockLatestMapScreenProps.onOpenMonthlyReport();
+    await flushPromises();
+
+    await act(async () => {
+      resolvePoints([]);
+    });
+    await flushPromises();
+
+    expect(mockLatestMonthlyReportScreenProps).not.toBeNull();
+    expect(getLocationPointsByMonth).toHaveBeenCalledTimes(1);
+  });
+
+  test('月次レポートを開けなかった(集計中アラート)ときは、地図のボタンの無効を解除する', async () => {
+    (getDailyLogs as jest.Mock).mockResolvedValue([]);
+    (getPremiumAccessState as jest.Mock).mockResolvedValue({ isPlusActive: true, entitlementId: 'strollia_plus' });
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+
+    await renderRouter('src/app');
+    await flushPromises();
+
+    await fireEvent.press(screen.getByLabelText('月次レポート'));
+    await flushPromises();
+
+    expect(Alert.alert).toHaveBeenCalledWith('現在集計中です！', '来月になったらもう一度来てください！');
+    expect(mockLatestMapScreenProps.areActionsDisabled).toBe(false);
+  });
+
   test('Plus会員でも先月データがない場合は集計中アラートを出し遷移しない', async () => {
     (getDailyLogs as jest.Mock).mockResolvedValue([]);
     (getPremiumAccessState as jest.Mock).mockResolvedValue({ isPlusActive: true, entitlementId: 'strollia_plus' });

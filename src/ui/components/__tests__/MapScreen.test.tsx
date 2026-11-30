@@ -382,6 +382,52 @@ describe('地図画面 MapScreen', () => {
     expect(overlayTexts.every((node) => node.props.allowFontScaling === false)).toBe(true);
   });
 
+  test('ボタンを無効にしている間(月次レポートを開いている途中)は、ふりかえり・権限・ダッシュボードのボタンを押せない', async () => {
+    const props = createProps();
+    const onOpenAnnualReport = jest.fn();
+    await render(
+      <MapScreen
+        {...props}
+        areActionsDisabled
+        hasRequiredPermission={false}
+        isAnnualReportAvailable
+        annualReportDaysLeft={3}
+        onOpenAnnualReport={onOpenAnnualReport}
+      />,
+    );
+
+    await fireEvent.press(screen.getByLabelText('年間レポートをふりかえる（あと3日）'));
+    await fireEvent.press(screen.getByLabelText('続ける'));
+    await fireEvent.press(screen.getByLabelText('レポートを見る'));
+
+    expect(onOpenAnnualReport).not.toHaveBeenCalled();
+    expect(props.onRequestLocationPermission).not.toHaveBeenCalled();
+    expect(props.onOpenMonthlyReport).not.toHaveBeenCalled();
+  });
+
+  test('ボタンの無効を解除すると、ふりかえり・権限のボタンをまた押せる', async () => {
+    const props = createProps();
+    const onOpenAnnualReport = jest.fn();
+    const element = (disabled: boolean) => (
+      <MapScreen
+        {...props}
+        areActionsDisabled={disabled}
+        hasRequiredPermission={false}
+        isAnnualReportAvailable
+        annualReportDaysLeft={3}
+        onOpenAnnualReport={onOpenAnnualReport}
+      />
+    );
+    const { rerender } = await render(element(true));
+
+    await rerender(element(false));
+    await fireEvent.press(screen.getByLabelText('年間レポートをふりかえる（あと3日）'));
+    await fireEvent.press(screen.getByLabelText('続ける'));
+
+    expect(onOpenAnnualReport).toHaveBeenCalledTimes(1);
+    expect(props.onRequestLocationPermission).toHaveBeenCalledTimes(1);
+  });
+
   test('アプリ起動中のみ記録モードでは権限エラーパネルを表示しない', async () => {
     await render(<MapScreen {...createProps()} hasRequiredPermission={false} isWhileInUseOnlyMode={true} />);
 

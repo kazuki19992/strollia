@@ -191,6 +191,37 @@ describe('マップ下部ダッシュボード', () => {
     expect(props.onOpenSettings).not.toHaveBeenCalled();
   });
 
+  test('ボタンを無効にしている間(月次レポートを開いている途中)は、すべてのボタンを押せない', async () => {
+    const props = createProps();
+    await render(<MapBottomDashboard {...props} areActionsDisabled />);
+
+    await fireEvent.press(screen.getByLabelText('実績'));
+    await fireEvent.press(screen.getByLabelText('現在地へ戻る'));
+    await fireEvent.press(screen.getByLabelText('日ごとの記録'));
+    await fireEvent.press(screen.getByLabelText('レポートを見る'));
+    await fireEvent.press(screen.getByLabelText('設定'));
+    await fireEvent.press(screen.getByLabelText('マップの表示'));
+
+    expect(props.onOpenAchievements).not.toHaveBeenCalled();
+    expect(props.onRecenterOnUserLocation).not.toHaveBeenCalled();
+    expect(props.onOpenDailyLogs).not.toHaveBeenCalled();
+    expect(props.onOpenMonthlyReport).not.toHaveBeenCalled();
+    expect(props.onOpenSettings).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('マップ表示設定を閉じる')).toBeNull();
+    expect(screen.getByLabelText('レポートを見る')).toBeDisabled();
+    expect(screen.getByLabelText('マップの表示')).toBeDisabled();
+  });
+
+  test('ボタンの無効を解除すると、また押せるようになる', async () => {
+    const props = createProps();
+    const { rerender } = await render(<MapBottomDashboard {...props} areActionsDisabled />);
+
+    await rerender(<MapBottomDashboard {...props} areActionsDisabled={false} />);
+    await fireEvent.press(screen.getByLabelText('レポートを見る'));
+
+    expect(props.onOpenMonthlyReport).toHaveBeenCalledTimes(1);
+  });
+
   test('表示設定パネルは暗幕をタップして閉じられる', async () => {
     await render(<MapBottomDashboard {...createProps()} />);
 

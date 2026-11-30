@@ -196,6 +196,8 @@ export function AnnualReportScreen({ payload, activeStayPlaces, stayPlacesStatus
   function handlePrivacyChoice(choice: 'hide' | 'raw' | 'cancel'): void {
     setIsPrivacyDialogVisible(false);
     if (choice === 'cancel') {
+      // 隠す・隠さないを選んだあと、閉じる途中でキャンセルされた場合も、閉じきった時に共有を始めないよう予約を消す
+      setPendingShare(null);
       player.resume();
       return;
     }

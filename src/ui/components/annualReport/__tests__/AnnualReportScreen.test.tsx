@@ -308,6 +308,23 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
     expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
   });
 
+  test('隠して共有を選んだあと、ダイアログが閉じる途中でキャンセルしたら共有しない', async () => {
+    await render(<AnnualReportScreen payload={createPayload()} activeStayPlaces={[home]} stayPlacesStatus="ready" onClose={jest.fn()} />);
+    await goForward(3);
+    await fireEvent.press(screen.getByLabelText('このページを共有'));
+    await fireEvent.press(screen.getByLabelText('隠して共有'));
+
+    // 退場アニメーション中はダイアログが残っているため、キャンセルを押せる
+    await fireEvent.press(screen.getByLabelText('キャンセル'));
+    await finishDialogExit();
+    for (let index = 0; index < 5; index += 1) {
+      await advance(20);
+    }
+
+    expect(captureRef).not.toHaveBeenCalled();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
   test('隠さずに共有では元のルートのままキャプチャする', async () => {
     let capturedCoordinates: AnnualReportCoordinate[] = [];
     (captureRef as jest.Mock).mockImplementation(async () => {

@@ -1078,6 +1078,44 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
     });
 
+    it('起動時のお久しぶり通知の予約が終わる前に削除が終わっても、予約が終わってから取り消す(予約を残さない)', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+      /** 予約と取り消しが実際に行われた順番。 */
+      const events: string[] = [];
+      let resolveReminder: (value: boolean) => void = () => undefined;
+      (scheduleAnnualReportReminder as jest.Mock).mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          resolveReminder = (value) => {
+            events.push('reminderScheduled');
+            resolve(value);
+          };
+        }),
+      );
+      (cancelAnnualReportNotification as jest.Mock).mockImplementation(async () => {
+        events.push('cancelled');
+      });
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+      // 予約の途中では取り消さない(先に取り消すと、あとから予約が残ってしまう)
+      expect(cancelAnnualReportNotification).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveReminder(true);
+      });
+      await flushPromises();
+
+      expect(events).toEqual(['reminderScheduled', 'cancelled']);
+    });
+
     it('1月の公開期間中に削除すると、前の年のレポート通知と今年のお久しぶり通知の両方を取り消す', async () => {
       const { result } = await renderHook(() =>
         useAnnualReportState({ isReady: true, now: () => new Date(2027, 0, 10, 10), alwaysAvailable: false }),

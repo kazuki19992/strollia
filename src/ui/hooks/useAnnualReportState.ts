@@ -584,9 +584,14 @@ export function useAnnualReportState({
     const now = nowRef.current();
     const window = resolveAggregationWindow(now, alwaysAvailableRef.current);
     const years = new Set([now.getFullYear(), ...(window ? [window.year] : [])]);
-    for (const year of years) {
-      cancelAnnualReportNotification(year).catch(() => undefined);
-    }
+    // 起動時の「お久しぶりです！」の予約がまだ途中だと、先に取り消してもあとから予約が残ってしまう。
+    // 予約処理は起動ごとに1回だけなので、それが終わる(失敗は握りつぶし済み)のを待ってから取り消す
+    const reminderPromise = reminderPromiseRef.current ?? Promise.resolve();
+    reminderPromise.then(() => {
+      for (const year of years) {
+        cancelAnnualReportNotification(year).catch(() => undefined);
+      }
+    });
   }, [discardInFlightWork]);
 
   return {

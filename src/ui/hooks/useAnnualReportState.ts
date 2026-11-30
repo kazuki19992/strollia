@@ -28,7 +28,6 @@ import {
 } from '@/features/annualReport/annualReportRepository';
 import type { AnnualReportPayloadV1, AnnualReportProgress } from '@/features/annualReport/annualReportTypes';
 import { resolveAppStateStatus } from '@/ui/appStateStatus';
-import { toLocalDate } from '@/utils/date';
 
 /** Sentry の `investigation_area` タグに入れる値。 */
 const SENTRY_AREA = 'annual_report';
@@ -57,7 +56,8 @@ export type AnnualReportState = {
   /**
    * 通知タップで開こうとした年のレポートがまだ表示できないときに呼ぶ。年を覚えておき、表示できるようになったら `onDeferredOpen` を呼ぶ。
    * - 本番: 背面から通知タップで戻ると、前面復帰の評価(非同期)より先にタップが届き、表示状態がまだ古いことがある(spec §8)。
-   *   そのため次の評価が終わるまでだけ待ち、その評価で表示できれば開く。表示できなくても年は忘れる(待ち続けない)。
+   *   そのため次の評価が終わるまでだけ待ち、その評価で表示できれば開く。集計中なら「集計中」ダイアログを出せるよう `onDeferredOpen` を呼ぶ。
+   *   どちらの場合も年は忘れる(待ち続けない。完成しても自動では開かない)。
    *   評価が走っていなければ、その場で評価し直す。
    * - 開発用フラグ時: 起動時の削除で作り直し中でも通知タップから開く流れを確認できるよう、作り直しが終わるまで待つ(spec §10.1)。
    */
@@ -86,7 +86,10 @@ export type UseAnnualReportStateArgs = {
   now?: () => Date;
   /** 開発用フラグ(期間外でも動作させる)。省略時は `developmentFlags.annualReportAlwaysAvailable`。 */
   alwaysAvailable?: boolean;
-  /** `deferNotificationOpen` で待たせた年のレポートが表示できるようになったときに呼ぶ。 */
+  /**
+   * `deferNotificationOpen` で待たせた年のレポートが表示できるようになったとき、または(本番で)まだ集計中と分かったときに呼ぶ。
+   * 呼び出し側は、表示できればレポートを、集計中なら「集計中」ダイアログを出す。
+   */
   onDeferredOpen?: () => void;
 };
 
@@ -113,7 +116,7 @@ function reportSafely(error: unknown, context: Record<string, unknown>): void {
  *
  * 集計が公開初日に間に合わない人にも通知を届けるため、完成通知と同じ枠へ先に予約しておく。
  * 集計が先に終われば完成通知の予約が同じ枠を上書きする。
- * 次のいずれかなら予約しない: 開発用フラグ時・12/20 9:00 以降・記録日数が `MIN_ACTIVE_DAYS` 未満(レポートが作られない)・
+ * 次のいずれかなら予約しない: 開発用フラグ時・12/20 9:00 以降・12/15までの記録日数が `MIN_ACTIVE_DAYS` 未満(レポートが作られない)・
  * 完成済みまたは完成通知を予約済み(完成通知を上書きしないため)。
  * 記録日数の確認を先に行うのは、多くの起動で済む軽い判定から始め、レポートの行を読む回数を減らすため。
  */
@@ -121,7 +124,8 @@ async function scheduleReminderIfNeeded(now: Date, alwaysAvailable: boolean): Pr
   if (alwaysAvailable) return;
   const schedule = resolveReminderSchedule(now);
   if (!schedule) return;
-  const rows = await getDailyDistanceRows(`${schedule.year}-01-01`, toLocalDate(now));
+  // レポートと同じく12/15までの記録で数える(12/16以降の記録だけで7日に届く人にはレポートが作られない)
+  const rows = await getDailyDistanceRows(schedule.activeDaysFrom, schedule.activeDaysTo);
   if (rows.length < MIN_ACTIVE_DAYS) return;
   const record = await getAnnualReport(schedule.year);
   if (record?.status === 'completed' || record?.notificationScheduledAt) return;
@@ -491,7 +495,7 @@ export function useAnnualReportState({
   /**
    * 待たせていた通知タップの年を判定する。
    * 開発用フラグ時は表示できるようになった時点で開く。本番では待ち始めより後の評価が終わった時点でだけ判定し、
-   * 表示できれば開き、できなければ忘れる(評価の途中の表示更新では判定しない)。
+   * 表示できれば開き、集計中なら「集計中」ダイアログ用に呼び、どちらでもなければ忘れる(評価の途中の表示更新では判定しない)。
    */
   useEffect(() => {
     const pending = pendingOpenRef.current;
@@ -500,8 +504,10 @@ export function useAnnualReportState({
     if (!alwaysAvailableRef.current && settledEvaluationCount <= pending.settledCountAtDefer) return;
     if (alwaysAvailableRef.current && !isAvailable) return;
     pendingOpenRef.current = null;
-    if (isAvailable) onDeferredOpenRef.current?.();
-  }, [display.report, settledEvaluationCount]);
+    // 本番で集計中なら、レポートの代わりに「集計中」ダイアログを出せるよう呼ぶ(呼び出し側の openAnnualReport が出し分ける)。
+    // お久しぶり通知は集計が終わっていない人に届くため、タップしても何も起きないと何が起きているか分からない
+    if (isAvailable || (!alwaysAvailableRef.current && display.aggregating)) onDeferredOpenRef.current?.();
+  }, [display.report, display.aggregating, settledEvaluationCount]);
 
   const onReportOpened = useCallback(() => {
     if (!alwaysAvailableRef.current) return;
@@ -573,10 +579,19 @@ export function useAnnualReportState({
     pendingOpenRef.current = null;
     if (mountedRef.current) setDisplay(EMPTY_DISPLAY);
 
-    const window = resolveAggregationWindow(nowRef.current(), alwaysAvailableRef.current);
-    if (window) {
-      cancelAnnualReportNotification(window.year).catch(() => undefined);
-    }
+    // 集計中の年の通知に加え、1年中いつでも今年の12/20へ予約しうる「お久しぶりです！」も取り消す。
+    // 集計期間外(例: 11月)や1月(集計中の年は前の年)の削除で、記録のない人に通知が残らないようにするため
+    const now = nowRef.current();
+    const window = resolveAggregationWindow(now, alwaysAvailableRef.current);
+    const years = new Set([now.getFullYear(), ...(window ? [window.year] : [])]);
+    // 起動時の「お久しぶりです！」の予約がまだ途中だと、先に取り消してもあとから予約が残ってしまう。
+    // 予約処理は起動ごとに1回だけなので、それが終わる(失敗は握りつぶし済み)のを待ってから取り消す
+    const reminderPromise = reminderPromiseRef.current ?? Promise.resolve();
+    reminderPromise.then(() => {
+      for (const year of years) {
+        cancelAnnualReportNotification(year).catch(() => undefined);
+      }
+    });
   }, [discardInFlightWork]);
 
   return {

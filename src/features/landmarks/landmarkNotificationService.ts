@@ -100,7 +100,12 @@ export async function notifyLandmarkAreaArrival(event: {
  * 通知されるため、この再取得には今回の到達が含まれ、分子が1つ足りなくならない。
  */
 async function createArrivalBody(spot: LandmarkSpot): Promise<string> {
-  const packSummaries = await createPackProgressSummaries(spot);
+  // パック進捗はDBの再集計に依存する。集計に失敗してもスポット到達の通知自体は届けたいため、
+  // 地点到達の通知と同じく、失敗時はパック進捗を省いてスポット名だけで通知する
+  const packSummaries = await createPackProgressSummaries(spot).catch((error: unknown) => {
+    console.warn('Failed to load landmark pack progress for notification:', error);
+    return [];
+  });
   const verb = spot.isMultiArea ? 'をコンプリートしました' : 'に到達しました';
 
   return packSummaries.length > 0 ? `${spot.name}${verb}（${packSummaries.join('・')}）` : `${spot.name}${verb}`;

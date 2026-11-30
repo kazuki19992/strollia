@@ -57,10 +57,24 @@ describe('年次レポートの期間判定 annualReportPeriod', () => {
 
   describe('resolveReminderSchedule(お久しぶり通知の予約日時)', () => {
     it('12月20日8:59なら当年の12月20日9:00を返す', () =>
-      expect(resolveReminderSchedule(new Date(2026, 11, 20, 8, 59))).toEqual({ year: 2026, at: new Date(2026, 11, 20, 9, 0, 0, 0) }));
+      expect(resolveReminderSchedule(new Date(2026, 11, 20, 8, 59))).toEqual({
+        year: 2026,
+        at: new Date(2026, 11, 20, 9, 0, 0, 0),
+        activeDaysFrom: '2026-01-01',
+        activeDaysTo: '2026-12-15',
+      }));
     it('12月20日9:00ちょうどは予約しない(null)', () => expect(resolveReminderSchedule(new Date(2026, 11, 20, 9, 0))).toBeNull());
     it('12月31日は予約しない(null)', () => expect(resolveReminderSchedule(new Date(2026, 11, 31))).toBeNull());
-    it('1月1日なら同じ年の12月20日9:00を返す', () =>
-      expect(resolveReminderSchedule(new Date(2026, 0, 1))).toEqual({ year: 2026, at: new Date(2026, 11, 20, 9, 0, 0, 0) }));
+    it('1月1日なら同じ年の12月20日9:00を返し、記録日数は今日まで数える', () =>
+      expect(resolveReminderSchedule(new Date(2026, 0, 1))).toEqual({
+        year: 2026,
+        at: new Date(2026, 11, 20, 9, 0, 0, 0),
+        activeDaysFrom: '2026-01-01',
+        activeDaysTo: '2026-01-01',
+      }));
+    it('12月15日なら記録日数は12月15日まで数える', () =>
+      expect(resolveReminderSchedule(new Date(2026, 11, 15, 23, 0))?.activeDaysTo).toBe('2026-12-15'));
+    it('12月16日以降はレポートの集計期間と同じく記録日数を12月15日までで区切る', () =>
+      expect(resolveReminderSchedule(new Date(2026, 11, 16, 10))?.activeDaysTo).toBe('2026-12-15'));
   });
 });

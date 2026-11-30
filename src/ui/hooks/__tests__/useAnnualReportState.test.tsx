@@ -693,7 +693,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     expect(onDeferredOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('開発用フラグなしでは、表示できない通知タップを覚えずに地図のままにする', async () => {
+  it('開発用フラグなしでは、集計中に届いた通知タップは次の評価のあとで1回だけ呼び(集計中ダイアログ用)、完成しても再び開かない', async () => {
     const payload = makePayload(2026);
     (getAnnualReport as jest.Mock).mockResolvedValue({
       year: 2026,
@@ -711,9 +711,29 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     await act(async () => {
       result.current.deferNotificationOpen(2026);
     });
+    // 集計中のため、次の評価が終わった時点で呼ぶ(呼び出し側が「集計中」ダイアログを出す)
+    expect(result.current.isAggregating).toBe(true);
+    expect(onDeferredOpen).toHaveBeenCalledTimes(1);
+
     await runNextIdle();
 
     expect(result.current.availableReport).toBe(payload);
+    expect(onDeferredOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('開発用フラグなしでは、公開期間外など表示も集計もできない通知タップを覚えずに地図のままにする', async () => {
+    const onDeferredOpen = jest.fn();
+
+    const { result } = await renderHook(() =>
+      useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false, onDeferredOpen }),
+    );
+    await flushPromises();
+    await act(async () => {
+      result.current.deferNotificationOpen(2026);
+    });
+    await flushPromises();
+
+    expect(result.current.isAggregating).toBe(false);
     expect(onDeferredOpen).not.toHaveBeenCalled();
   });
 
@@ -1044,6 +1064,73 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
     });
 
+    it('集計期間外(11月)に削除しても、今年のお久しぶり通知の予約を取り消す', async () => {
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
+    });
+
+    it('起動時のお久しぶり通知の予約が終わる前に削除が終わっても、予約が終わってから取り消す(予約を残さない)', async () => {
+      (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(7));
+      /** 予約と取り消しが実際に行われた順番。 */
+      const events: string[] = [];
+      let resolveReminder: (value: boolean) => void = () => undefined;
+      (scheduleAnnualReportReminder as jest.Mock).mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          resolveReminder = (value) => {
+            events.push('reminderScheduled');
+            resolve(value);
+          };
+        }),
+      );
+      (cancelAnnualReportNotification as jest.Mock).mockImplementation(async () => {
+        events.push('cancelled');
+      });
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+      // 予約の途中では取り消さない(先に取り消すと、あとから予約が残ってしまう)
+      expect(cancelAnnualReportNotification).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveReminder(true);
+      });
+      await flushPromises();
+
+      expect(events).toEqual(['reminderScheduled', 'cancelled']);
+    });
+
+    it('1月の公開期間中に削除すると、前の年のレポート通知と今年のお久しぶり通知の両方を取り消す', async () => {
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2027, 0, 10, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2027);
+    });
+
     it('実行中のステップの結果を捨て、進捗を保存せず次のステップも予約しない', async () => {
       let resolveStep: (value: unknown) => void = () => undefined;
       (runAnnualReportStep as jest.Mock).mockImplementationOnce(
@@ -1367,6 +1454,36 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       await emitAppState('active');
 
       expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
+    });
+
+    /** 指定日までの記録だけを返す getDailyDistanceRows のモック実装。範囲の終わりより後の日は数えない。 */
+    const mockRowsOnDates = (dates: string[]) => {
+      (getDailyDistanceRows as jest.Mock).mockImplementation(async (fromDate: string, toDate: string) =>
+        dates
+          .filter((date) => date >= fromDate && date <= toDate)
+          .map((localDate) => ({ localDate, pointCount: 10, distanceMeters: 1000 })),
+      );
+    };
+    /** 12/9〜12/14 の6日分の記録。 */
+    const sixDaysBeforeDecember15 = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'];
+
+    it('7日目を12/15に記録した人は、12/16以降に起動しても予約する', async () => {
+      mockRowsOnDates([...sixDaysBeforeDecember15, '2026-12-15']);
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 16, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(getDailyDistanceRows).toHaveBeenCalledWith('2026-01-01', '2026-12-15');
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledWith(2026, new Date(2026, 11, 20, 9, 0, 0, 0));
+    });
+
+    it('7日目を12/16に記録した人は、レポートが作られないため予約しない', async () => {
+      mockRowsOnDates([...sixDaysBeforeDecember15, '2026-12-16']);
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 17, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
     });
 
     it('記録が6日なら予約しない', async () => {

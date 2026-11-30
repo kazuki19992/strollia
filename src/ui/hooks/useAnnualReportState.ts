@@ -573,9 +573,13 @@ export function useAnnualReportState({
     pendingOpenRef.current = null;
     if (mountedRef.current) setDisplay(EMPTY_DISPLAY);
 
-    const window = resolveAggregationWindow(nowRef.current(), alwaysAvailableRef.current);
-    if (window) {
-      cancelAnnualReportNotification(window.year).catch(() => undefined);
+    // 集計中の年の通知に加え、1年中いつでも今年の12/20へ予約しうる「お久しぶりです！」も取り消す。
+    // 集計期間外(例: 11月)や1月(集計中の年は前の年)の削除で、記録のない人に通知が残らないようにするため
+    const now = nowRef.current();
+    const window = resolveAggregationWindow(now, alwaysAvailableRef.current);
+    const years = new Set([now.getFullYear(), ...(window ? [window.year] : [])]);
+    for (const year of years) {
+      cancelAnnualReportNotification(year).catch(() => undefined);
     }
   }, [discardInFlightWork]);
 

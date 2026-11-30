@@ -1044,6 +1044,35 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
     });
 
+    it('集計期間外(11月)に削除しても、今年のお久しぶり通知の予約を取り消す', async () => {
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
+    });
+
+    it('1月の公開期間中に削除すると、前の年のレポート通知と今年のお久しぶり通知の両方を取り消す', async () => {
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2027, 0, 10, 10), alwaysAvailable: false }),
+      );
+      await flushPromises();
+
+      await act(async () => {
+        result.current.resetAfterDataDeletion();
+      });
+      await flushPromises();
+
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2026);
+      expect(cancelAnnualReportNotification).toHaveBeenCalledWith(2027);
+    });
+
     it('実行中のステップの結果を捨て、進捗を保存せず次のステップも予約しない', async () => {
       let resolveStep: (value: unknown) => void = () => undefined;
       (runAnnualReportStep as jest.Mock).mockImplementationOnce(

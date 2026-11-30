@@ -152,7 +152,7 @@ describe('appStyles 分割後のキー網羅検証', () => {
       expect(styles.reportNavigationOverlay).toBeDefined();
     });
 
-    test('全461キーが存在する（過不足なし）', () => {
+    test('全459キーが存在する（過不足なし）', () => {
       const styles = createStyles(theme);
       const keys = Object.keys(styles);
 
@@ -183,7 +183,8 @@ describe('appStyles 分割後のキー網羅検証', () => {
       //       + ストーリー進行バー(storyProgressRow・Segment・Fill)3キー
       //       + バッジ付きフローティングボタン(badgeFloatingButton・Container・Label・Badge・BadgeText)5キー
       //       + 共通ダイアログのタイトル行(dialogHeader・HeaderSpacer・Title・HeaderCloseButton)4キー
-      expect(keys.length).toBe(461);
+      //       - タイトル行へ移したダイアログの旧タイトル(gifProgressTitle・gifRangeTitle)2キー
+      expect(keys.length).toBe(459);
     });
   });
 });

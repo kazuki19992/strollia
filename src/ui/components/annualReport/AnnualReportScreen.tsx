@@ -336,13 +336,13 @@ export function AnnualReportScreen({ payload, activeStayPlaces, stayPlacesStatus
 
       <Dialog
         visible={isPrivacyDialogVisible}
+        title={ANNUAL_REPORT_PRIVACY_DIALOG_TITLE}
         swipeToClose={false}
         styles={appStyles}
         onClose={() => handlePrivacyChoice('cancel')}
         onExited={handlePrivacyDialogExited}
       >
         <View style={[appStyles.gifRangeContent, annualReportStyles.dialogContent]}>
-          <Text style={appStyles.gifProgressTitle}>{ANNUAL_REPORT_PRIVACY_DIALOG_TITLE}</Text>
           <Text style={appStyles.gifProgressBody}>{ANNUAL_REPORT_PRIVACY_DIALOG_MESSAGE}</Text>
           <ActionPill
             label={ANNUAL_REPORT_SHARE_HIDDEN_LABEL}

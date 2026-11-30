@@ -164,6 +164,8 @@ describe('月次レポート画面 MonthlyReportScreen', () => {
     const { finished } = await startPressWithoutWaitingHandler(screen.getByLabelText('レポートを共有'));
 
     expect(screen.getByText('レポートを生成しています…')).toBeTruthy();
+    // タイトルはダイアログのタイトル行に見出しとして表示する
+    expect(screen.getByRole('header', { name: 'レポートを生成しています…' })).toBeTruthy();
     expect(screen.getByText('少しお待ちください。')).toBeTruthy();
 
     await act(async () => {

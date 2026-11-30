@@ -412,13 +412,6 @@ export function createDailyLogStyles(theme: AppTheme) {
       borderRadius: 999,
       height: '100%' as unknown as number,
     },
-    gifProgressTitle: {
-      color: colors.text,
-      fontSize: 18,
-      fontWeight: '900',
-      marginBottom: 8,
-      textAlign: 'center',
-    },
     gifProgressTrack: {
       backgroundColor: theme.name === 'dark' ? '#4b4b4b' : '#e0e0e0',
       borderRadius: 999,
@@ -437,12 +430,6 @@ export function createDailyLogStyles(theme: AppTheme) {
     gifRangeContent: {
       gap: 12,
       width: '100%' as unknown as number,
-    },
-    gifRangeTitle: {
-      color: colors.text,
-      fontSize: 18,
-      fontWeight: '900',
-      textAlign: 'center',
     },
     gpxImportOdometer: {
       alignItems: 'baseline',

@@ -64,6 +64,12 @@ describe('写真ライブラリ再読み込みダイアログ PhotoLibrarySyncDi
     expect(screen.getByText(PHOTO_LIBRARY_SYNC_DIALOG_DESCRIPTION)).toBeTruthy();
   });
 
+  test('タイトルはダイアログのタイトル行に見出しとして表示する', async () => {
+    await render(<PhotoLibrarySyncDialog {...baseProps} />);
+
+    expect(screen.getByRole('header', { name: PHOTO_LIBRARY_SYNC_DIALOG_TITLE })).toBeTruthy();
+  });
+
   test('総数が分かるまでは不定形の進捗表示にする', async () => {
     await render(<PhotoLibrarySyncDialog {...baseProps} progress={null} />);
 

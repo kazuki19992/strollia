@@ -36,6 +36,12 @@ describe('削除済み写真の案内 PhotoDeletedDialog', () => {
     expect(screen.getByText(PHOTO_DELETED_DIALOG_MESSAGE)).toBeTruthy();
   });
 
+  test('タイトルはダイアログのタイトル行に見出しとして表示する', async () => {
+    await render(<PhotoDeletedDialog {...baseProps} visible />);
+
+    expect(screen.getByRole('header', { name: PHOTO_DELETED_DIALOG_TITLE })).toBeTruthy();
+  });
+
   test('削除済みの場合はライブラリ再読み込みへ進める', async () => {
     const onReloadPhotoLibrary = jest.fn();
     await render(<PhotoDeletedDialog {...baseProps} visible onReloadPhotoLibrary={onReloadPhotoLibrary} />);

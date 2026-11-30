@@ -262,11 +262,19 @@ jest.mock('@/ui/generated/ossLicenses', () => ({
 }));
 
 // 地図の滞在場所ダイアログは検証対象外。非表示でも兄弟のModalが読み上げ対象を隠すためモックする。
-// 集計中ダイアログの文言を確かめるため、表示中のときだけ中身を Modal なしで描く
-jest.mock('@/ui/components/Dialog', () => ({
-  Dialog: ({ visible, children }: { visible: boolean; children: unknown }) =>
-    visible ? (typeof children === 'function' ? children({ pauseAutoClose: () => undefined }) : children) : null,
-}));
+// 集計中ダイアログの文言を確かめるため、表示中のときだけタイトルと中身を Modal なしで描く
+jest.mock('@/ui/components/Dialog', () => {
+  const { Text } = require('react-native');
+  return {
+    Dialog: ({ visible, title, children }: { visible: boolean; title?: string; children: unknown }) =>
+      visible ? (
+        <>
+          {title ? <Text>{title}</Text> : null}
+          {typeof children === 'function' ? children({ pauseAutoClose: () => undefined }) : children}
+        </>
+      ) : null,
+  };
+});
 jest.mock('@/ui/components/TopToast', () => ({ TopToast: () => null }));
 jest.mock('@/ui/components/AchievementDialog', () => ({ AchievementDialog: () => null }));
 jest.mock('@/ui/components/AchievementUnlockModal', () => ({ AchievementUnlockModal: () => null }));

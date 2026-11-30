@@ -264,6 +264,15 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
+  test('確認ダイアログのタイトルはタイトル行に見出しとして表示する', async () => {
+    await render(<AnnualReportScreen payload={createPayload()} activeStayPlaces={[home]} stayPlacesStatus="ready" onClose={jest.fn()} />);
+    await goForward(3);
+
+    await fireEvent.press(screen.getByLabelText('このページを共有'));
+
+    expect(screen.getByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeTruthy();
+  });
+
   test('隠して共有ではプライバシー処理済みのルートでキャプチャする', async () => {
     let capturedCoordinates: AnnualReportCoordinate[] = [];
     (captureRef as jest.Mock).mockImplementation(async () => {

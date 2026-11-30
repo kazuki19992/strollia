@@ -371,6 +371,40 @@ describe('DailyLogDetailScreen GIF生成（実ループ）', () => {
     await unmount();
   });
 
+  it('区間選択中と生成中で、ダイアログのタイトル行の見出しを切り替える', async () => {
+    const { unmount } = await render(
+      <DailyLogDetailScreen
+        log={log}
+        styles={styles as never}
+        theme={lightTheme}
+        premiumAccessState={plusAccessState}
+        activeStayPlaces={[]}
+        onBackToDailyLogs={jest.fn()}
+        onOpenPremiumPaywall={jest.fn()}
+      />,
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('移動記録をGIFで出力'));
+    });
+    expect(screen.getByRole('header', { name: 'GIFにする時間範囲' })).toBeTruthy();
+
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('この範囲で出力'));
+    });
+    expect(screen.getByRole('header', { name: 'アニメGIF生成中…' })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: 'GIFにする時間範囲' })).toBeNull();
+
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('GIF生成をキャンセル'));
+    });
+    await act(async () => {
+      await flushAnimationFrames();
+    });
+    await unmount();
+  });
+
   it('生成中にキャンセルすると共有せず区間選択へ戻る', async () => {
     const Sharing = require('expo-sharing');
     const { unmount } = await render(

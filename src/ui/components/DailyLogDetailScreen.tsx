@@ -561,6 +561,7 @@ export function DailyLogDetailScreen({
           閉じアニメーション中に生成ダイアログを開くことになり、多重モーダルで生成中が表示されない。 */}
       <Dialog
         visible={isSelectingGifRange || isGeneratingGif}
+        title={!isSelectingGifRange && isGeneratingGif ? 'アニメGIF生成中…' : 'GIFにする時間範囲'}
         dismissible={isSelectingGifRange}
         swipeToClose={false}
         styles={styles}
@@ -574,7 +575,6 @@ export function DailyLogDetailScreen({
             （生成ループは裏で巻き戻る）。 */}
         {!isSelectingGifRange && isGeneratingGif ? (
           <View style={styles.gifRangeContent}>
-            <Text style={styles.gifProgressTitle}>アニメGIF生成中…</Text>
             <Text style={styles.gifProgressBody}>生成が終わるまで少しお待ちください。画面を閉じないでください。</Text>
             <View style={styles.gifProgressTrack}>
               <View
@@ -598,7 +598,6 @@ export function DailyLogDetailScreen({
           </View>
         ) : (
           <View style={styles.gifRangeContent}>
-            <Text style={styles.gifRangeTitle}>GIFにする時間範囲</Text>
             <Text style={styles.gifRangeBody}>出力する移動の開始・終了時刻を選べます。範囲が短いほど早く生成できます。</Text>
             <RouteMapPanel
               emptyLabel="この範囲に移動記録がありません"

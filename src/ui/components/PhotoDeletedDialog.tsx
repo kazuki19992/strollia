@@ -28,9 +28,8 @@ export type PhotoDeletedDialogProps = {
  */
 export function PhotoDeletedDialog({ visible, styles, onClose, onReloadPhotoLibrary }: PhotoDeletedDialogProps) {
   return (
-    <Dialog visible={visible} swipeToClose={false} styles={styles} onClose={onClose}>
+    <Dialog visible={visible} title={PHOTO_DELETED_DIALOG_TITLE} swipeToClose={false} styles={styles} onClose={onClose}>
       <View style={styles.gifRangeContent}>
-        <Text style={styles.gifProgressTitle}>{PHOTO_DELETED_DIALOG_TITLE}</Text>
         <Text style={styles.gifProgressBody}>{PHOTO_DELETED_DIALOG_MESSAGE}</Text>
         <ActionPill label={PHOTO_LIBRARY_RELOAD_LABEL} styles={styles} onPress={onReloadPhotoLibrary} />
       </View>

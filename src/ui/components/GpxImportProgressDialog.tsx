@@ -30,9 +30,15 @@ export function GpxImportProgressDialog({ visible, styles, odometerDistanceMeter
   const [integer, decimal] = formatDistanceKilometers(odometerDistanceMeters).split('.');
 
   return (
-    <Dialog visible={visible} dismissible={false} swipeToClose={false} styles={styles} onClose={() => undefined}>
+    <Dialog
+      visible={visible}
+      title={getProgressTitle(stage)}
+      dismissible={false}
+      swipeToClose={false}
+      styles={styles}
+      onClose={() => undefined}
+    >
       <View style={styles.gifRangeContent}>
-        <Text style={styles.gifProgressTitle}>{getProgressTitle(stage)}</Text>
         <Text style={styles.gifProgressBody}>取り込みが終わるまで少しお待ちください。画面を閉じないでください。</Text>
         <IndeterminateProgressBar styles={styles} animating={visible} />
         <View accessible accessibilityLabel={`通算距離 ${integer}.${decimal}キロメートル`} style={styles.gpxImportOdometer}>

@@ -34,7 +34,7 @@ export type AnnualReportState = {
   /**
    * 公開期間中だが、その年のレポートがまだ完成していない(集計中)か。
    * 地図のふりかえりボタンを出したまま、押したときにストーリーではなく「集計中」ダイアログを出すために使う。
-   * 記録日数不足でレポートを作らない年と分かった場合・公開期間外・完成後は false。
+   * 記録日数不足でレポートを作らない年と分かった場合・集計が失敗してそのセッションでは再試行しない場合・公開期間外・完成後は false。
    */
   isAggregating: boolean;
   /**
@@ -301,6 +301,9 @@ export function useAnnualReportState({
       if (isStale()) return;
       failedRef.current = true;
       endLoop();
+      // そのセッションでは再試行しないため、待つだけの「集計中」表示をやめる(ボタンも消え、次回起動で再試行する)。
+      // 開発用フラグ時の作り直し中に表示している直前のレポートはそのまま残す
+      if (mountedRef.current) setDisplay((previous) => (previous.aggregating ? EMPTY_DISPLAY : previous));
       // 保存済みの進捗が壊れていた場合も、集計で実際に使った位置(最初から)を記録する
       const attempted = normalizeAnnualReportProgress(progress);
       reportSafely(error, { year: window.year, nextMonth: attempted.nextMonth, nextHalf: attempted.nextHalf ?? 1 });
@@ -352,12 +355,13 @@ export function useAnnualReportState({
 
     // 未完了のときは、開発用フラグ時の作り直し中に限り、同じ年のメモリ上のレポートを公開期間中なら表示し続ける。
     // 本番で行が無い・未完了なら、レポートは表示せず、公開期間中なら「集計中」にする(削除済みのレポートを見せ続けないため)。
-    // 記録日数不足と分かっている年は完成しないため、集計中にもしない
+    // 記録日数不足と分かっている年は完成しないため、集計中にもしない。
+    // 集計が失敗したセッションも再試行しない(完成しない)ため、集計中にしない
     if (mountedRef.current) {
       const current = nowRef.current();
       const keepPrevious = alwaysAvailableRef.current;
       const inPublishPeriod = isPublishPeriod(current, window.year, alwaysAvailableRef.current);
-      const aggregating = inPublishPeriod && insufficientYearRef.current !== window.year;
+      const aggregating = inPublishPeriod && insufficientYearRef.current !== window.year && !failedRef.current;
       setDisplay((previous) => {
         if (keepPrevious && previous.report && previous.report.year === window.year && isPublishPeriod(current, window.year, true)) {
           return { report: previous.report, daysLeft: daysUntilPublishEnd(current, window.publishEnd), aggregating: false };

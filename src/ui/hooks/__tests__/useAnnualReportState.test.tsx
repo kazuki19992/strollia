@@ -1236,6 +1236,56 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(result.current.isAggregating).toBe(false);
     });
 
+    it('ステップが失敗して再試行しない状態になったら false になり、前面復帰の評価でも集計中に戻さない', async () => {
+      (getAnnualReport as jest.Mock).mockResolvedValue(inProgressRecord);
+      (runAnnualReportStep as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 21, 15), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      expect(result.current.isAggregating).toBe(true);
+
+      await runNextIdle();
+
+      // そのセッションでは集計を再試行しないため、待つだけの「集計中」ダイアログを出さないようボタンごと消す
+      expect(result.current.isAggregating).toBe(false);
+      expect(result.current.daysLeft).toBeNull();
+
+      await emitAppState('active');
+      expect(result.current.isAggregating).toBe(false);
+      expect(result.current.daysLeft).toBeNull();
+      expect(idleQueue).toHaveLength(0);
+    });
+
+    it('進捗の保存が失敗した場合も false になる', async () => {
+      (getAnnualReport as jest.Mock).mockResolvedValue(inProgressRecord);
+      (runAnnualReportStep as jest.Mock).mockResolvedValueOnce({ kind: 'progressed', progress: makeProgress(13) });
+      (saveAnnualReportProgress as jest.Mock).mockRejectedValueOnce(new Error('database is locked'));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 21, 15), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      await runNextIdle();
+
+      expect(result.current.isAggregating).toBe(false);
+      expect(result.current.daysLeft).toBeNull();
+    });
+
+    it('ステップの実行中は true のまま', async () => {
+      (getAnnualReport as jest.Mock).mockResolvedValue(inProgressRecord);
+      (runAnnualReportStep as jest.Mock).mockReturnValue(new Promise(() => undefined));
+
+      const { result } = await renderHook(() =>
+        useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 21, 15), alwaysAvailable: false }),
+      );
+      await flushPromises();
+      await runNextIdle();
+
+      expect(result.current.isAggregating).toBe(true);
+    });
+
     it('公開期間前(12/16〜12/19)の集計中は false', async () => {
       (getAnnualReport as jest.Mock).mockResolvedValue(inProgressRecord);
       (runAnnualReportStep as jest.Mock).mockReturnValue(new Promise(() => undefined));

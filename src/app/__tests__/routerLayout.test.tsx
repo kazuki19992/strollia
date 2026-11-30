@@ -9,6 +9,8 @@ const mockCloseAppUpdateNotice = jest.fn();
 const mockOpenAppStorePage = jest.fn();
 /** ルートから更新通知ダイアログへ渡された最新props。 */
 let mockLatestUpdateNoticeDialogProps: Record<string, unknown> | null = null;
+/** DynamicIslandEasterEgg に最後に渡された props。 */
+let mockLatestDynamicIslandEasterEggProps: Record<string, unknown> | null = null;
 
 // expo-router の Stack / usePathname / useRouter をスタブ化する
 jest.mock('expo-router', () => ({
@@ -122,6 +124,13 @@ jest.mock('@/ui/components/AppUpdateNoticeDialog', () => ({
     return null;
   },
 }));
+// 島の表示判定はコンポーネント側のテストで確かめるため、ここでは渡す props だけを記録する
+jest.mock('@/ui/components/DynamicIslandEasterEgg', () => ({
+  DynamicIslandEasterEgg: (props: Record<string, unknown>) => {
+    mockLatestDynamicIslandEasterEggProps = props;
+    return null;
+  },
+}));
 
 describe('expo-router ルートレイアウト (_layout)', () => {
   beforeEach(() => {
@@ -135,6 +144,7 @@ describe('expo-router ルートレイアウト (_layout)', () => {
     mockCloseAppUpdateNotice.mockClear();
     mockOpenAppStorePage.mockClear();
     mockLatestUpdateNoticeDialogProps = null;
+    mockLatestDynamicIslandEasterEggProps = null;
   });
 
   test('default export が存在しレンダリングできること', async () => {
@@ -162,6 +172,14 @@ describe('expo-router ルートレイアウト (_layout)', () => {
         onOpenStorePage: mockOpenAppStorePage,
       }),
     );
+  });
+
+  test('Dynamic Islandのイースターエッグへ共通スタイルとアプリのバージョンを渡す', async () => {
+    mockAppStateOverrides = { appVersion: '1.3.0' };
+
+    await render(<RootLayout />);
+
+    expect(mockLatestDynamicIslandEasterEggProps).toEqual({ styles: { container: {} }, appVersion: '1.3.0' });
   });
 
   test('現在パスから導出した currentScreenMode を AppStateProvider へ渡す(設定画面)', async () => {

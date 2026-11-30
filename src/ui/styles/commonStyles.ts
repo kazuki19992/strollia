@@ -202,6 +202,40 @@ export function createCommonStyles(theme: AppTheme) {
       paddingVertical: 5,
     },
 
+    // Dynamic Island のイースターエッグ(島の真下に描く小さな島)。
+    // 実機の Dynamic Island を模した要素なので、ライト/ダークに関係なく黒地に白文字の固定色にする。
+    dynamicIslandEasterEgg: {
+      alignItems: 'center',
+      backgroundColor: '#000000',
+      borderRadius: 16.5,
+      flexDirection: 'row',
+      gap: 6,
+      justifyContent: 'center',
+      overflow: 'hidden',
+      paddingHorizontal: 10,
+      position: 'absolute',
+      zIndex: 9999,
+    },
+    dynamicIslandEasterEggIcon: {
+      borderRadius: 5,
+      height: 22,
+      width: 22,
+    },
+    dynamicIslandEasterEggTextColumn: {
+      justifyContent: 'center',
+    },
+    dynamicIslandEasterEggName: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '900',
+      lineHeight: 15,
+    },
+    dynamicIslandEasterEggVersion: {
+      color: '#FFFFFF',
+      fontSize: 7,
+      lineHeight: 9,
+    },
+
     // Monthly report navigation (used in report screens)
     reportNavigationOverlay: {
       ...StyleSheet.absoluteFill,

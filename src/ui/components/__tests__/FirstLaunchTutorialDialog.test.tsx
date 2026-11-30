@@ -32,6 +32,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -49,6 +50,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -108,6 +110,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -146,6 +149,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -171,6 +175,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={onComplete}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -195,6 +200,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
         visible
         completionButtonLabel="閉じる"
         styles={styles}
+        theme={lightTheme}
         onComplete={onComplete}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -219,6 +225,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={onComplete}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -238,6 +245,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
         <FirstLaunchTutorialDialog
           visible={false}
           styles={styles}
+          theme={lightTheme}
           onComplete={onComplete}
           crashReportingEnabled
           onUpdateCrashReportingEnabled={jest.fn()}
@@ -249,6 +257,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
         <FirstLaunchTutorialDialog
           visible
           styles={styles}
+          theme={lightTheme}
           onComplete={onComplete}
           crashReportingEnabled
           onUpdateCrashReportingEnabled={jest.fn()}
@@ -266,6 +275,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={onComplete}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -284,6 +294,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={jest.fn()}
@@ -299,6 +310,7 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={jest.fn()}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={onUpdate}
@@ -321,5 +333,31 @@ describe('初回起動チュートリアル FirstLaunchTutorialDialog', () => {
     });
 
     expect(onUpdate).toHaveBeenCalledWith(false);
+  });
+
+  test('不具合レポートのスイッチは設定画面と同じアプリカラー(ONはテーマのprimary)で表示する', async () => {
+    await render(
+      <FirstLaunchTutorialDialog
+        visible
+        styles={styles}
+        theme={lightTheme}
+        onComplete={jest.fn()}
+        crashReportingEnabled
+        onUpdateCrashReportingEnabled={jest.fn()}
+      />,
+    );
+
+    for (let i = 0; i < 10; i += 1) {
+      if (screen.queryByText('不具合レポートについて')) {
+        break;
+      }
+      await press('次へ');
+    }
+
+    // スイッチの色は非セマンティックな props のため、ホスト要素の props から検証する
+    const toggle = screen.getByLabelText('不具合レポートを送る');
+    expect(toggle.props.onTintColor).toBe(lightTheme.colors.primary);
+    expect(toggle.props.tintColor).toBe(lightTheme.colors.border);
+    expect(toggle.props.thumbTintColor).toBe('#ffffff');
   });
 });

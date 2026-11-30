@@ -137,6 +137,7 @@ function RootLayoutContent(): React.ReactElement {
       <FirstLaunchTutorialDialog
         visible={s.isFirstLaunchTutorialVisible}
         styles={s.styles}
+        theme={s.theme}
         completionButtonLabel={s.firstLaunchTutorialMode === 'replay' ? '閉じる' : '地図で確認する'}
         onComplete={s.completeFirstLaunchTutorial}
         crashReportingEnabled={s.crashReportingEnabled}

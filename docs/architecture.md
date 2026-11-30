@@ -193,6 +193,15 @@ Expo managed checkoutでは `ios/` や `android/` が存在しない場合があ
 - UI: `src/ui/components/annualReport/`(ストーリー画面と各ページ、固定ダーク配色の `annualReportStyles.ts`)。汎用部品として `StoryProgressBar` / `StoryTransitionView`(ズーム+ぼかし)/ `useStoryPlayer`(7秒自動送り・タップ・長押し)/ `useStoryTimeline` と、地図の `BadgeFloatingButton` を `src/ui/components/` に置く
 - 開発用フラグ: `EXPO_PUBLIC_ANNUAL_REPORT_ALWAYS_AVAILABLE=true`(`developmentFlags.annualReportAlwaysAvailable`)。期間外でも動作確認でき、記録7日以上の条件を無視し、起動ごとの再集計、レポートを開いたとき・閉じたときの保存データ削除(「保存データなし」から作り直す流れの確認用)、集計完了10秒後の通知予約、ふりかえりボタンの常時表示を行う。production ビルドには設定しない(`scripts/build-and-submit-ios.sh` は `false` を明示する)。設定が紛れ込んでも、`EXPO_PUBLIC_STROLLIA_BUILD_PROFILE=production` のビルドではコード側で常に無効にする
 
+## 9.2 Dynamic Island のイースターエッグ
+
+Dynamic Island のある iPhone の縦向きで、島の真下に「マーク / すとろりあ / Ver x.y.z」を並べた小さな黒い島を描く。実機では本物の島に隠れて見えず、スクリーンショットと App Switcher のサムネイルでだけ見える遊び要素。設計は `docs/superpowers/specs/2026-11-30-dynamic-island-easter-egg-design.md`。
+
+- 表示条件と位置は純粋関数 `resolveDynamicIslandEasterEggFrame`(`src/ui/dynamicIslandEasterEggFrame.ts`)が決める。iOS・`Platform.isPad === false`・上部 Safe Area 55pt 以上・縦向きのときだけ表示する。機種 ID のリストは持たず、上部 Safe Area の高さで島の有無を推定する(ノッチ機種は最大 50pt、島のある機種は 59pt 以上)
+- 絵柄は島(約 126×37pt)より小さい 118×33pt に固定する。島より大きいと実機で島のまわりにはみ出して見えるため。縦位置は「絵柄の中心 = 上部 Safe Area − 29.5pt」、左右は画面中央
+- 描画は `DynamicIslandEasterEgg`(`src/ui/components/`)。ルートレイアウト(`src/app/_layout.tsx`)の最前面に置き、どの画面でも映るようにする。`pointerEvents="none"` でタップを奪わず、VoiceOver からも隠す。色は島を模すためテーマに関係なく黒地に白文字で固定する
+- シミュレータでの確認(2026-11-30): iPhone 17 Pro Max・iPhone Air ではスクリーンショットに写り、本物の島の範囲に収まる(Simulator の画面表示では島に完全に隠れる)。iPhone 16e(ノッチ)、iPad mini、iPhone Duo(閉じた状態・開いた状態とも)では表示されない。新しい形の端末が出たら、ここに確認結果を足す
+
 ## 10. 将来の拡張余地
 
 将来的に以下を追加しやすいようにする。

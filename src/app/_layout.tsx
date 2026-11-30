@@ -8,6 +8,7 @@ import { updateSentryScreenContext } from '@/config/sentry';
 import { AchievementDialog } from '@/ui/components/AchievementDialog';
 import { AchievementUnlockModal } from '@/ui/components/AchievementUnlockModal';
 import { AppUpdateNoticeDialog } from '@/ui/components/AppUpdateNoticeDialog';
+import { DynamicIslandEasterEgg } from '@/ui/components/DynamicIslandEasterEgg';
 import { FirstLaunchTutorialDialog } from '@/ui/components/FirstLaunchTutorialDialog';
 import { GpxImportProgressDialog } from '@/ui/components/GpxImportProgressDialog';
 import { PhotoLibrarySyncDialog } from '@/ui/components/PhotoLibrarySyncDialog';
@@ -197,6 +198,9 @@ function RootLayoutContent(): React.ReactElement {
         onClose={s.closeAppUpdateNotice}
         onOpenStorePage={s.openAppStorePage}
       />
+
+      {/* Dynamic Island の真下に描く隠し要素。どの画面のスクリーンショットにも映るよう最前面(最後の兄弟要素)に置く */}
+      <DynamicIslandEasterEgg styles={s.styles} appVersion={s.appVersion} />
     </>
   );
 }

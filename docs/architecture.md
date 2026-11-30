@@ -200,6 +200,7 @@ Dynamic Island のある iPhone の縦向きで、島の真下に「マーク / 
 - 表示条件と位置は純粋関数 `resolveDynamicIslandEasterEggFrame`(`src/ui/dynamicIslandEasterEggFrame.ts`)が決める。iOS・`Platform.isPad === false`・上部 Safe Area 55pt 以上・縦向きのときだけ表示する。機種 ID のリストは持たず、上部 Safe Area の高さで島の有無を推定する(ノッチ機種は最大 50pt、島のある機種は 59pt 以上)
 - 絵柄は島(約 126×37pt)より小さい 118×33pt に固定する。島より大きいと実機で島のまわりにはみ出して見えるため。縦位置は「絵柄の中心 = 上部 Safe Area − 29.5pt」、左右は画面中央
 - 描画は `DynamicIslandEasterEgg`(`src/ui/components/`)。ルートレイアウト(`src/app/_layout.tsx`)の最前面に置き、どの画面でも映るようにする。`pointerEvents="none"` でタップを奪わず、VoiceOver からも隠す。色は島を模すためテーマに関係なく黒地に白文字で固定する
+- シミュレータでの確認(2026-11-30): iPhone 17 Pro Max・iPhone Air ではスクリーンショットに写り、本物の島の範囲に収まる(Simulator の画面表示では島に完全に隠れる)。iPhone 16e(ノッチ)、iPad mini、iPhone Duo(閉じた状態・開いた状態とも)では表示されない。新しい形の端末が出たら、ここに確認結果を足す
 
 ## 10. 将来の拡張余地
 

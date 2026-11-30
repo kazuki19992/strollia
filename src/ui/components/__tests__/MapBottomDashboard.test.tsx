@@ -212,6 +212,18 @@ describe('マップ下部ダッシュボード', () => {
     expect(screen.getByLabelText('マップの表示')).toBeDisabled();
   });
 
+  test('表示設定パネルを開いたままボタンを無効にすると、パネルを閉じて中の操作もできなくする', async () => {
+    const props = createProps();
+    const { rerender } = await render(<MapBottomDashboard {...props} />);
+    await fireEvent.press(screen.getByLabelText('マップの表示'));
+    expect(screen.getByLabelText('マップ表示設定を閉じる')).toBeTruthy();
+
+    await rerender(<MapBottomDashboard {...props} areActionsDisabled />);
+
+    expect(screen.queryByLabelText('マップ表示設定を閉じる')).toBeNull();
+    expect(screen.queryByText('航空写真')).toBeNull();
+  });
+
   test('ボタンの無効を解除すると、また押せるようになる', async () => {
     const props = createProps();
     const { rerender } = await render(<MapBottomDashboard {...props} areActionsDisabled />);

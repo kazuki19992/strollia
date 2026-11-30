@@ -146,6 +146,12 @@ export function MapBottomDashboard({
   useEffect(() => {
     onMapDisplayPanelVisibleChange?.(isMapDisplayPanelVisible);
   }, [isMapDisplayPanelVisible, onMapDisplayPanelVisibleChange]);
+  useEffect(() => {
+    // 通知タップなどでパネルを開いたままボタンが無効になったら、パネルの中の操作もできないよう閉じる。
+    if (areActionsDisabled) {
+      setIsMapDisplayPanelVisible(false);
+    }
+  }, [areActionsDisabled]);
   /** 表示設定パネルを開いている間か、親からボタンを止められている間は、背景の操作を受け付けない。 */
   const areBackgroundControlsDisabled = isMapDisplayPanelVisible || areActionsDisabled;
   const { width: windowWidth } = ReactNative.useWindowDimensions();

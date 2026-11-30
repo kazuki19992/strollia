@@ -20,6 +20,7 @@
 ## 共通セットアップのモック
 
 - `jest/setupAnnualReportPeriodMock.js`(`package.json` の `setupFilesAfterEnv`)が、全テストで `@/features/annualReport/annualReportPeriod` の `resolveAggregationWindow` を `null`(集計期間外)に固定している。AppStateProvider は実際の日付で年間レポートの集計を起動する(12/16〜1/15)ため、`renderRouter('src/app')` など実 Provider を描画するテストがその時期だけ壊れるのを防ぐ
+- 同じ理由で、お久しぶり通知の予約日時 `resolveReminderSchedule` も `null`(予約しない)に固定している。12/20 9:00 より前は実際の日付で予約処理(記録日数の読み込み・通知予約)が走るため
 - 期間判定や年間レポートの集計そのものを検証するテストでは、ファイル先頭で `jest.unmock('@/features/annualReport/annualReportPeriod');` を書いて実装を使う(例: `annualReportPeriod.test.ts`, `useAnnualReportState.test.tsx`)
 
 ## リポジトリテストの実例

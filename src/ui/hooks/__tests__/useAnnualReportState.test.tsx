@@ -693,7 +693,7 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     expect(onDeferredOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('開発用フラグなしでは、表示できない通知タップを覚えずに地図のままにする', async () => {
+  it('開発用フラグなしでは、集計中に届いた通知タップは次の評価のあとで1回だけ呼び(集計中ダイアログ用)、完成しても再び開かない', async () => {
     const payload = makePayload(2026);
     (getAnnualReport as jest.Mock).mockResolvedValue({
       year: 2026,
@@ -711,9 +711,29 @@ describe('年間レポート状態hook useAnnualReportState', () => {
     await act(async () => {
       result.current.deferNotificationOpen(2026);
     });
+    // 集計中のため、次の評価が終わった時点で呼ぶ(呼び出し側が「集計中」ダイアログを出す)
+    expect(result.current.isAggregating).toBe(true);
+    expect(onDeferredOpen).toHaveBeenCalledTimes(1);
+
     await runNextIdle();
 
     expect(result.current.availableReport).toBe(payload);
+    expect(onDeferredOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('開発用フラグなしでは、公開期間外など表示も集計もできない通知タップを覚えずに地図のままにする', async () => {
+    const onDeferredOpen = jest.fn();
+
+    const { result } = await renderHook(() =>
+      useAnnualReportState({ isReady: true, now: () => new Date(2026, 10, 24, 10), alwaysAvailable: false, onDeferredOpen }),
+    );
+    await flushPromises();
+    await act(async () => {
+      result.current.deferNotificationOpen(2026);
+    });
+    await flushPromises();
+
+    expect(result.current.isAggregating).toBe(false);
     expect(onDeferredOpen).not.toHaveBeenCalled();
   });
 

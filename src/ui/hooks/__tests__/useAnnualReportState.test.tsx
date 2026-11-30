@@ -1369,6 +1369,36 @@ describe('年間レポート状態hook useAnnualReportState', () => {
       expect(scheduleAnnualReportReminder).toHaveBeenCalledTimes(1);
     });
 
+    /** 指定日までの記録だけを返す getDailyDistanceRows のモック実装。範囲の終わりより後の日は数えない。 */
+    const mockRowsOnDates = (dates: string[]) => {
+      (getDailyDistanceRows as jest.Mock).mockImplementation(async (fromDate: string, toDate: string) =>
+        dates
+          .filter((date) => date >= fromDate && date <= toDate)
+          .map((localDate) => ({ localDate, pointCount: 10, distanceMeters: 1000 })),
+      );
+    };
+    /** 12/9〜12/14 の6日分の記録。 */
+    const sixDaysBeforeDecember15 = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'];
+
+    it('7日目を12/15に記録した人は、12/16以降に起動しても予約する', async () => {
+      mockRowsOnDates([...sixDaysBeforeDecember15, '2026-12-15']);
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 16, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(getDailyDistanceRows).toHaveBeenCalledWith('2026-01-01', '2026-12-15');
+      expect(scheduleAnnualReportReminder).toHaveBeenCalledWith(2026, new Date(2026, 11, 20, 9, 0, 0, 0));
+    });
+
+    it('7日目を12/16に記録した人は、レポートが作られないため予約しない', async () => {
+      mockRowsOnDates([...sixDaysBeforeDecember15, '2026-12-16']);
+
+      await renderHook(() => useAnnualReportState({ isReady: true, now: () => new Date(2026, 11, 17, 10), alwaysAvailable: false }));
+      await flushPromises();
+
+      expect(scheduleAnnualReportReminder).not.toHaveBeenCalled();
+    });
+
     it('記録が6日なら予約しない', async () => {
       (getDailyDistanceRows as jest.Mock).mockResolvedValue(makeDailyRows(6));
 

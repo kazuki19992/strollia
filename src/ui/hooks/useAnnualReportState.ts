@@ -28,7 +28,6 @@ import {
 } from '@/features/annualReport/annualReportRepository';
 import type { AnnualReportPayloadV1, AnnualReportProgress } from '@/features/annualReport/annualReportTypes';
 import { resolveAppStateStatus } from '@/ui/appStateStatus';
-import { toLocalDate } from '@/utils/date';
 
 /** Sentry の `investigation_area` タグに入れる値。 */
 const SENTRY_AREA = 'annual_report';
@@ -113,7 +112,7 @@ function reportSafely(error: unknown, context: Record<string, unknown>): void {
  *
  * 集計が公開初日に間に合わない人にも通知を届けるため、完成通知と同じ枠へ先に予約しておく。
  * 集計が先に終われば完成通知の予約が同じ枠を上書きする。
- * 次のいずれかなら予約しない: 開発用フラグ時・12/20 9:00 以降・記録日数が `MIN_ACTIVE_DAYS` 未満(レポートが作られない)・
+ * 次のいずれかなら予約しない: 開発用フラグ時・12/20 9:00 以降・12/15までの記録日数が `MIN_ACTIVE_DAYS` 未満(レポートが作られない)・
  * 完成済みまたは完成通知を予約済み(完成通知を上書きしないため)。
  * 記録日数の確認を先に行うのは、多くの起動で済む軽い判定から始め、レポートの行を読む回数を減らすため。
  */
@@ -121,7 +120,8 @@ async function scheduleReminderIfNeeded(now: Date, alwaysAvailable: boolean): Pr
   if (alwaysAvailable) return;
   const schedule = resolveReminderSchedule(now);
   if (!schedule) return;
-  const rows = await getDailyDistanceRows(`${schedule.year}-01-01`, toLocalDate(now));
+  // レポートと同じく12/15までの記録で数える(12/16以降の記録だけで7日に届く人にはレポートが作られない)
+  const rows = await getDailyDistanceRows(schedule.activeDaysFrom, schedule.activeDaysTo);
   if (rows.length < MIN_ACTIVE_DAYS) return;
   const record = await getAnnualReport(schedule.year);
   if (record?.status === 'completed' || record?.notificationScheduledAt) return;

@@ -135,14 +135,32 @@ function createPublishDayNotificationTime(year: number): Date {
  * その人にも公開初日に届くよう、当年の12月20日9:00を予約時刻にする。集計が先に終われば完成通知が同じ枠を上書きする。
  * 9:00ちょうど以降は過去の時刻になるため予約しない。
  *
+ * 予約するかを決める記録日数は、レポートの集計期間(1月1日〜12月15日)と同じ範囲で数える。
+ * 12月16日以降の記録まで数えると、レポートが作られない(12月15日までの記録が足りない)人にも通知が届いてしまうため。
+ *
  * @param now - 現在時刻。
- * @returns 対象年と予約日時。予約しない時期ならnull。
+ * @returns 対象年・予約日時・記録日数を数える範囲(両端を含む `YYYY-MM-DD`)。予約しない時期ならnull。
  */
-export function resolveReminderSchedule(now: Date): { year: number; at: Date } | null {
+export function resolveReminderSchedule(now: Date): ReminderSchedule | null {
   const year = now.getFullYear();
   const at = createPublishDayNotificationTime(year);
-  return now < at ? { year, at } : null;
+  if (now >= at) return null;
+  const today = toLocalDate(now);
+  const periodEnd = toLocalDate(new Date(year, 11, 15));
+  return { year, at, activeDaysFrom: toLocalDate(new Date(year, 0, 1)), activeDaysTo: today < periodEnd ? today : periodEnd };
 }
+
+/** 「お久しぶりです！」通知の予約内容。 */
+export type ReminderSchedule = {
+  /** 対象年。 */
+  year: number;
+  /** 通知する日時(12月20日9:00)。 */
+  at: Date;
+  /** 記録日数を数える範囲の開始日(対象年の1月1日)。 */
+  activeDaysFrom: string;
+  /** 記録日数を数える範囲の終了日(今日と12月15日の早い方)。 */
+  activeDaysTo: string;
+};
 
 /**
  * 記録日数がレポート作成の条件(7日以上)を満たすか判定する。

@@ -338,4 +338,30 @@ describe('Dialog タイトル行', () => {
 
     expect(screen.getByRole('header')).toHaveTextContent('生成中');
   });
+
+  it('title を文節の配列で渡すと文節ごとのテキストに分け、見出しの読み上げは全文にする', async () => {
+    await render(
+      <Dialog visible title={['プライベートな', '滞在場所を', '隠しますか？']} styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeTruthy();
+    // 文節の途中では改行させないため、文節ごとに別のテキストとして並べる
+    expect(screen.getByText('プライベートな')).toBeTruthy();
+    expect(screen.getByText('滞在場所を')).toBeTruthy();
+    expect(screen.getByText('隠しますか？')).toBeTruthy();
+  });
+
+  it('文節の配列のタイトルは退場中に空にされても直前の文節を保持する', async () => {
+    const view = (visible: boolean, title?: readonly string[]) => (
+      <Dialog visible={visible} title={title} styles={styles} onClose={() => undefined}>
+        <Text>本文</Text>
+      </Dialog>
+    );
+    const { rerender } = await render(view(true, ['アニメGIF', '生成中…']));
+    await rerender(view(false, undefined));
+
+    expect(screen.getByRole('header', { name: 'アニメGIF生成中…' })).toBeTruthy();
+  });
 });

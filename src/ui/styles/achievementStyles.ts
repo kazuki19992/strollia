@@ -320,10 +320,16 @@ export function createAchievementStyles(theme: AppTheme) {
       height: 32,
       width: 32,
     },
-    /** タイトル行のタイトル。長いときは×ボタンに重ならず折り返す。 */
+    /** タイトル行のタイトル(文節を並べる行)。長いときは×ボタンに重ならず、文節の境目で折り返す。 */
     dialogTitle: {
-      color: colors.text,
       flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
+    /** タイトルの1文節分のテキスト。 */
+    dialogTitleText: {
+      color: colors.text,
       fontSize: 18,
       fontWeight: '900',
       textAlign: 'center',

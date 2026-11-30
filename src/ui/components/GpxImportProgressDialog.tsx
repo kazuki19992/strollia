@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import type { AppStyles } from '@/ui/appStyles';
 import type { AppTheme } from '@/theme/theme';
 import { FIXED_MAP_UI_TEXT_PROPS, formatDistanceKilometers } from './dashboardScaling';
-import { Dialog } from './Dialog';
+import { Dialog, DialogTitle } from './Dialog';
 import { IndeterminateProgressBar } from './IndeterminateProgressBar';
 
 /** GPXインポートの現在段階。 */
@@ -63,16 +63,16 @@ export function GpxImportProgressDialog({ visible, styles, odometerDistanceMeter
   );
 }
 
-/** 処理段階を待機中のユーザーへ分かりやすく伝える見出しを返す。 */
-function getProgressTitle(stage: GpxImportProgressStage): string {
+/** 処理段階を待機中のユーザーへ分かりやすく伝える見出しを、改行してよい位置で区切った文節の配列で返す。 */
+function getProgressTitle(stage: GpxImportProgressStage): DialogTitle {
   switch (stage) {
     case 'selecting':
-      return 'GPXファイルを準備しています…';
+      return ['GPXファイルを', '準備しています…'];
     case 'parsing':
-      return 'GPXを解析しています…';
+      return ['GPXを', '解析しています…'];
     case 'saving':
-      return 'GPXを保存しています…';
+      return ['GPXを', '保存しています…'];
     case 'refreshing':
-      return '表示を更新しています…';
+      return ['表示を', '更新しています…'];
   }
 }

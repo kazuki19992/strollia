@@ -380,7 +380,7 @@ export function MonthlyReportScreen({
 
       <Dialog
         visible={isSharingReport}
-        title="レポートを生成しています…"
+        title={['レポートを', '生成しています…']}
         dismissible={false}
         swipeToClose={false}
         styles={dialogStyles}

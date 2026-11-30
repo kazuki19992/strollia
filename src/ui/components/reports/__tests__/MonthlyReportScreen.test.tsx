@@ -163,7 +163,6 @@ describe('月次レポート画面 MonthlyReportScreen', () => {
 
     const { finished } = await startPressWithoutWaitingHandler(screen.getByLabelText('レポートを共有'));
 
-    expect(screen.getByText('レポートを生成しています…')).toBeTruthy();
     // タイトルはダイアログのタイトル行に見出しとして表示する
     expect(screen.getByRole('header', { name: 'レポートを生成しています…' })).toBeTruthy();
     expect(screen.getByText('少しお待ちください。')).toBeTruthy();
@@ -177,7 +176,7 @@ describe('月次レポート画面 MonthlyReportScreen', () => {
       jest.advanceTimersByTime(600);
     });
 
-    expect(screen.queryByText('レポートを生成しています…')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'レポートを生成しています…' })).toBeNull();
   });
 
   it('共有準備中に連続で押しても共有処理を1回だけ開始する', async () => {

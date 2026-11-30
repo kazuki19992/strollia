@@ -47,12 +47,6 @@ describe('GpxImportProgressDialog', () => {
     expect(dialogProps.swipeToClose).toBe(false);
   });
 
-  test('処理段階に応じたメッセージを表示する', async () => {
-    await render(<GpxImportProgressDialog {...baseProps} />);
-
-    expect(screen.getByText('GPXを保存しています…')).toBeTruthy();
-  });
-
   test('処理段階のメッセージはダイアログのタイトル行に見出しとして表示する', async () => {
     await render(<GpxImportProgressDialog {...baseProps} />);
 

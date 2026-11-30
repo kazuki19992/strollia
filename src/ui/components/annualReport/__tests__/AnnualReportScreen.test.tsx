@@ -249,7 +249,7 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
 
     await fireEvent.press(screen.getByLabelText('このページを共有'));
 
-    expect(screen.getByText('プライベートな滞在場所を隠しますか？')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeTruthy();
     expect(
       screen.getByText(
         'このページには「共有時に隠す」設定の滞在場所が含まれています。隠すと、その範囲内のルートは共有する画像に表示されません。',
@@ -355,7 +355,7 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
 
     await pressAndFinish(screen.getByLabelText('このページを共有'));
 
-    expect(screen.queryByText('プライベートな滞在場所を隠しますか？')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeNull();
     expect(captureRef).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ format: 'png' }));
     expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/annual-report.png', expect.objectContaining({ mimeType: 'image/png' }));
   });
@@ -369,7 +369,7 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
 
     await pressAndFinish(screen.getByLabelText('このページを共有'));
 
-    expect(screen.queryByText('プライベートな滞在場所を隠しますか？')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeNull();
     expect(captureRef).toHaveBeenCalledTimes(1);
   });
 
@@ -381,7 +381,7 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
     await advance(100);
 
     expect(Alert.alert).toHaveBeenCalledWith('共有できません', '滞在場所を読み込めないため、共有を準備できません。');
-    expect(screen.queryByText('プライベートな滞在場所を隠しますか？')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeNull();
     expect(captureRef).not.toHaveBeenCalled();
   });
 
@@ -583,7 +583,7 @@ describe('年間レポートのストーリー画面 AnnualReportScreen', () => 
 
     await fireEvent.press(screen.getByLabelText('このページを共有'));
 
-    expect(screen.getByText('プライベートな滞在場所を隠しますか？')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'プライベートな滞在場所を隠しますか？' })).toBeTruthy();
     expect(captureRef).not.toHaveBeenCalled();
   });
 

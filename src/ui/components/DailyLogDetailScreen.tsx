@@ -561,7 +561,7 @@ export function DailyLogDetailScreen({
           閉じアニメーション中に生成ダイアログを開くことになり、多重モーダルで生成中が表示されない。 */}
       <Dialog
         visible={isSelectingGifRange || isGeneratingGif}
-        title={!isSelectingGifRange && isGeneratingGif ? 'アニメGIF生成中…' : 'GIFにする時間範囲'}
+        title={!isSelectingGifRange && isGeneratingGif ? ['アニメGIF', '生成中…'] : ['GIFにする', '時間範囲']}
         dismissible={isSelectingGifRange}
         swipeToClose={false}
         styles={styles}

@@ -5,6 +5,13 @@ import type { AppTheme } from '@/theme/theme';
 import { getSettingsDerivedColors, hexToRgba } from './styleHelpers';
 
 /**
+ * パック詳細地図のラベル(スポット名・解放条件)の最大幅。
+ *
+ * マーカーの外枠もこの幅に固定し、ラベルの有無でマーカーの大きさが変わらないようにする。
+ */
+const LANDMARK_PACK_MAP_LABEL_MAX_WIDTH = 180;
+
+/**
  * 実績・アンロックモーダル・チュートリアルダイアログ・コンフェッティ関連のスタイルを生成する。
  *
  * @param theme - アプリテーマ。
@@ -66,6 +73,206 @@ export function createAchievementStyles(theme: AppTheme) {
       fontWeight: '800',
       textAlign: 'center',
     },
+    // Landmark spot packs (実績画面のスポットセクション)
+    landmarkPackTrophy: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      // 鍵バッジを右下へ重ねるための基準。幅と高さは Grayscale の制約により呼び出し側が数値で渡す
+      position: 'relative',
+    },
+    landmarkPackLockBadge: {
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderRadius: 999,
+      borderWidth: 1,
+      bottom: 0,
+      justifyContent: 'center',
+      padding: 4,
+      position: 'absolute',
+      right: 0,
+    },
+    landmarkPackProgressRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+    },
+    landmarkPackProgressText: {
+      color: colors.mutedText,
+      fontSize: 13,
+      // 分数は桁数が変わってもバーの左端が揃うよう最小幅を確保する
+      minWidth: 34,
+    },
+    landmarkPackProgressBarArea: {
+      flex: 1,
+    },
+    // 無料ユーザー向けの背景色グラデーションの導線。購入ボタンを固定高さの領域の中央へ重ねるための基準
+    landmarkPackTeaser: {
+      position: 'relative',
+    },
+    // Plus用パックの2件目以降を置く領域。高さは呼び出し側が固定値で渡し、はみ出した行は切り取る
+    landmarkPackTeaserHiddenArea: {
+      overflow: 'hidden',
+    },
+    // グラデーションの上に重ねる購入ボタンの置き場。位置と高さは1件目の行の高さに合わせて呼び出し側が渡す
+    landmarkPackTeaserCtaArea: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      left: 0,
+      position: 'absolute',
+      right: 0,
+    },
+    // 購入ボタンの上に置く販促の見出しとパックの例のまとまり
+    landmarkPackTeaserPromotion: {
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 12,
+    },
+    // 販促の見出し。購入導線の入口として目を引くよう、大きめの太字にする(ユーザー指定)
+    landmarkPackTeaserHeadline: {
+      color: colors.text,
+      fontSize: 20,
+      fontWeight: '700',
+      lineHeight: 26,
+      textAlign: 'center',
+    },
+    // 見出しの下に小さく置くPlus用パックの例
+    landmarkPackTeaserExamples: {
+      color: colors.mutedText,
+      fontSize: 12,
+      fontWeight: '400',
+      lineHeight: 16,
+      textAlign: 'center',
+    },
+    // 購入ボタンの下の誘導文との間隔
+    landmarkPackTeaserNote: {
+      marginTop: 10,
+    },
+    // パック詳細画面のレイアウト(上1/3が地図、下2/3がスポット一覧)
+    landmarkPackScreenBody: {
+      flex: 1,
+    },
+    landmarkPackMapSection: {
+      flex: 1,
+    },
+    landmarkPackListSection: {
+      flex: 2,
+    },
+    // パック詳細のスポット一覧末尾に置く特記事項。本文より一段控えめな補足説明の扱いにする
+    landmarkPackNoticeText: {
+      color: colors.mutedText,
+      fontSize: 11,
+      lineHeight: 16,
+      paddingTop: 8,
+    },
+    // パック詳細画面の埋め込み地図。高さは固定pxではなく親セクションのflexで決める
+    landmarkPackMapFrame: {
+      borderRadius: 8,
+      flex: 1,
+      margin: 16,
+      overflow: 'hidden',
+    },
+    landmarkPackMap: {
+      height: '100%',
+      width: '100%',
+    },
+    // 地図マーカーの外枠。ラベルの最大幅(landmarkPackMapLabelCushion.maxWidth)と同じ固定幅にする。
+    // iOS(New Architecture)のマーカーは中身が大きくなると枠を広げるが、縮んでも枠を縮めない。
+    // 幅を中身任せにすると、フェードアウトでラベルを外した瞬間に細くなった中身が枠の左端へ寄り、
+    // バッジがスポット座標から左へずれる。固定幅ならラベルの有無で大きさが変わらない
+    landmarkPackMapMarkerContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: LANDMARK_PACK_MAP_LABEL_MAX_WIDTH,
+    },
+    // 拡大時にバッジの上下へ出すスポット名・解放条件の行。上下で同じ固定高さにして、
+    // ラベルの有無に関わらずバッジがマーカー中心(=スポット座標)に来るようにする
+    landmarkPackMapLabelRow: {
+      alignItems: 'center',
+      height: 24,
+      justifyContent: 'center',
+    },
+    // 地図タイルの上でも文字が読めるよう敷く角丸の半透明面。ライト/ダークはテーマの地図上半透明面に追従する
+    landmarkPackMapLabelCushion: {
+      backgroundColor: colors.surfaceOverlay,
+      borderRadius: 6,
+      maxWidth: LANDMARK_PACK_MAP_LABEL_MAX_WIDTH,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    // ラベル文字は太字にしない(DESIGN.md: 太字は見出し類に限定)
+    landmarkPackMapLabelText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '400',
+      includeFontPadding: false,
+      lineHeight: 16,
+    },
+    // スポット行の番号バッジ(AppListItemのleadingスロットへ差す)
+    landmarkSpotNumberBadge: {
+      alignItems: 'center',
+      borderRadius: 999,
+      height: 30,
+      justifyContent: 'center',
+      width: 30,
+    },
+    landmarkSpotNumberBadgeVisited: {
+      backgroundColor: colors.primary,
+    },
+    landmarkSpotNumberBadgeUnvisited: {
+      borderColor: colors.border,
+      borderWidth: 1.5,
+    },
+    landmarkSpotNumberBadgeTextVisited: {
+      color: colors.primaryText,
+      fontSize: 14,
+      fontWeight: '700',
+      includeFontPadding: false,
+      lineHeight: 16,
+      textAlign: 'center',
+    },
+    landmarkSpotNumberBadgeTextUnvisited: {
+      color: colors.mutedText,
+      fontSize: 14,
+      fontWeight: '700',
+      includeFontPadding: false,
+      lineHeight: 16,
+      textAlign: 'center',
+    },
+    // 埋め込み地図のマーカー用バッジ(地図タイル色に左右されないよう白リング+影+塗りつぶしを重ねる)
+    landmarkSpotNumberBadgeMap: {
+      borderColor: '#ffffff',
+      borderWidth: 2,
+      elevation: 5,
+      shadowColor: '#000000',
+      shadowOffset: { height: 3, width: 0 },
+      shadowOpacity: 0.22,
+      shadowRadius: 6,
+    },
+    landmarkSpotNumberBadgeMapVisited: {
+      backgroundColor: colors.primary,
+    },
+    landmarkSpotNumberBadgeMapUnvisited: {
+      backgroundColor: colors.mutedText,
+    },
+    landmarkSpotNumberBadgeTextMap: {
+      color: '#ffffff',
+      fontSize: 14,
+      fontWeight: '700',
+      includeFontPadding: false,
+      lineHeight: 16,
+      textAlign: 'center',
+    },
+    // 到達済み行の右端(chevron手前)に表示するスタンプ画像(AppListItemのtrailingスロットへ差す)
+    // 「訪問済」の文字が読める大きさにする。行(3行分の高さ)に収まる上限付近
+    landmarkSpotVisitedStamp: {
+      height: 64,
+      width: 64,
+    },
+    // 複数地点スポットの地点行。スポット行(番号バッジぶん)より一段内側に見せる字下げ
+    landmarkAreaRowIndent: {
+      paddingLeft: 40,
+    },
     achievementDialogDate: {
       color: colors.mutedText,
       fontSize: 13,
@@ -100,6 +307,43 @@ export function createAchievementStyles(theme: AppTheme) {
       top: 22,
       width: 32,
       zIndex: 3,
+    },
+    /** タイトル付きダイアログの上部の行（左の空き / タイトル / ×ボタン）。 */
+    dialogHeader: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      width: '100%',
+    },
+    /** タイトルを中央に保つため、×ボタンと同じ幅を左に空ける要素。 */
+    dialogHeaderSpacer: {
+      height: 32,
+      width: 32,
+    },
+    /** タイトル行のタイトル(文節を並べる行)。長いときは×ボタンに重ならず、文節の境目で折り返す。 */
+    dialogTitle: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
+    /** タイトルの1文節分のテキスト。 */
+    dialogTitleText: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
+    /** タイトル行の中に置く×ボタン（絶対配置しない）。 */
+    dialogHeaderCloseButton: {
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderRadius: 999,
+      borderWidth: 1,
+      height: 32,
+      justifyContent: 'center',
+      width: 32,
     },
     achievementCloseButtonIcon: {
       color: colors.text,

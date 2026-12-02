@@ -31,6 +31,14 @@ export function createCommonStyles(theme: AppTheme) {
     screenTransition: {
       flex: 1,
     },
+    // 横画面の2段レイアウト(左右50:50)
+    twoPaneRow: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+    twoPanePane: {
+      flex: 1,
+    },
 
     // Empty states
     emptyCard: {
@@ -144,6 +152,35 @@ export function createCommonStyles(theme: AppTheme) {
       fontWeight: '900',
     },
 
+    // Progress bar (AppProgressBar: 汎用プログレスバー。ratio×色を受け取るだけの表示専用)
+    appProgressBarTrack: {
+      backgroundColor: colors.border,
+      borderRadius: 999,
+      height: 8,
+      overflow: 'hidden',
+    },
+    appProgressBarFill: {
+      borderRadius: 999,
+      height: '100%',
+    },
+
+    // Label badge (LabelBadge: Plus・複数スポットなどに付ける小さなラベル。太字にはしない)
+    labelBadge: {
+      alignSelf: 'center',
+      backgroundColor: colors.plusCtaBackground,
+      borderColor: colors.primary,
+      borderRadius: 6,
+      borderWidth: 1,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    labelBadgeText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '400',
+      lineHeight: 15,
+    },
+
     // Development flag banner
     developmentFlagBannerContainer: {
       alignItems: 'center',
@@ -163,6 +200,40 @@ export function createCommonStyles(theme: AppTheme) {
       overflow: 'hidden',
       paddingHorizontal: 12,
       paddingVertical: 5,
+    },
+
+    // Dynamic Island のイースターエッグ(島の真下に描く小さな島)。
+    // 実機の Dynamic Island を模した要素なので、ライト/ダークに関係なく黒地に白文字の固定色にする。
+    dynamicIslandEasterEgg: {
+      alignItems: 'center',
+      backgroundColor: '#000000',
+      borderRadius: 16.5,
+      flexDirection: 'row',
+      gap: 6,
+      justifyContent: 'center',
+      overflow: 'hidden',
+      paddingHorizontal: 10,
+      position: 'absolute',
+      zIndex: 9999,
+    },
+    dynamicIslandEasterEggIcon: {
+      borderRadius: 5,
+      height: 22,
+      width: 22,
+    },
+    dynamicIslandEasterEggTextColumn: {
+      justifyContent: 'center',
+    },
+    dynamicIslandEasterEggName: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '900',
+      lineHeight: 15,
+    },
+    dynamicIslandEasterEggVersion: {
+      color: '#FFFFFF',
+      fontSize: 7,
+      lineHeight: 9,
     },
 
     // Monthly report navigation (used in report screens)

@@ -12,7 +12,7 @@ Strollia は基本機能を無料で使えるローカルファーストGPSロ�
 
 - 現在地アイコン変更
 - エリア色変更
-- 高度統計
+- 高度統計（日別高度プロファイル実装済み）
 - 月次レポート / 年次レポート
 - 日別詳細レポート
 - 日別移動リプレイ
@@ -182,7 +182,7 @@ iOSからAndroidのようにストアをまたぐ復元は、匿名App User ID�
 
 Expo Goでは実購入テストは行わない。RevenueCatの実SDK動作と購入確認にはExpo development build、RevenueCat Dashboard設定、App Store ConnectまたはGoogle Play Consoleの商品設定が必要である。
 
-Expo SDK 55以降はNew Architecture専用であり、`newArchEnabled` オプション自体が廃止された。SDK 57 / React Native 0.86 への移行時(2026-07-11)に調査した結果、react-native-purchases 10.4系はNew Architecture対応済み(React Native Directory登録・公式サンプルのRN 0.86動作実績あり)と確認したため、New Architectureで運用する。移行時はdevelopment buildで購入・復元を再検証すること。
+Expo SDK 55以降はNew Architecture専用であり、`newArchEnabled` オプション自体が廃止された。SDK 57 / React Native 0.86 への移行時(2026-07-11)に調査した結果、react-native-purchases 10.4系はNew Architecture対応済み(React Native Directory登録・公式サンプルのRN 0.86動作実績あり)と確認したため、New Architectureで運用する。移行時はdevelopment buildで購入・復元を再検証すること。SDK 58 / React Native 0.88 への移行時(2026-10-31)は react-native-purchases 10.16系(peerDependencies は react-native >= 0.80)で継続利用している。
 
 ### 7.5 RevenueCat / Store実設定チェックリスト
 
@@ -208,12 +208,13 @@ Expo SDK 55以降はNew Architecture専用であり、`newArchEnabled` オプシ
 2. `USER_LOCATION_ICON_OPTIONS` に画像情報を持たせる
 3. 独自現在地Markerを画像表示へ差し替える
 4. エリア色カスタマイズをUI化するか判断する
-5. 高度統計の集計仕様と画面を実装する
+5. 月次・年次の高度集計仕様を検討する
 6. 日別移動リプレイMVPを実装する
 
 実装済み:
 
 - 月次レポートMVP
 - 日別詳細レポートMVP
+- 日別詳細の高度プロファイルとPNG共有
 - RevenueCat SDK導入とCustomerInfoによるPlus状態判定
 - RevenueCat直接購入、復元、Offering表示、Customer Center表示

@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import type { AppStyles } from '@/ui/appStyles';
 import type { AppTheme } from '@/theme/theme';
 import { FIXED_MAP_UI_TEXT_PROPS, formatDistanceKilometers } from './dashboardScaling';
-import { Dialog } from './Dialog';
+import { Dialog, DialogTitle } from './Dialog';
 import { IndeterminateProgressBar } from './IndeterminateProgressBar';
 
 /** GPXインポートの現在段階。 */
@@ -16,7 +16,7 @@ export type GpxImportProgressDialogProps = {
   styles: AppStyles;
   /** 配色テーマ（将来の拡張用）。 */
   theme: AppTheme;
-  /** 取り込み開始時点の通算距離。単位はm。 */
+  /** 表示する通算距離。取り込み開始時点の値に取り込み済み距離を加算して随時更新される。単位はm。 */
   odometerDistanceMeters: number;
   /** 現在の処理段階。 */
   stage: GpxImportProgressStage;
@@ -30,9 +30,15 @@ export function GpxImportProgressDialog({ visible, styles, odometerDistanceMeter
   const [integer, decimal] = formatDistanceKilometers(odometerDistanceMeters).split('.');
 
   return (
-    <Dialog visible={visible} dismissible={false} swipeToClose={false} styles={styles} onClose={() => undefined}>
+    <Dialog
+      visible={visible}
+      title={getProgressTitle(stage)}
+      dismissible={false}
+      swipeToClose={false}
+      styles={styles}
+      onClose={() => undefined}
+    >
       <View style={styles.gifRangeContent}>
-        <Text style={styles.gifProgressTitle}>{getProgressTitle(stage)}</Text>
         <Text style={styles.gifProgressBody}>取り込みが終わるまで少しお待ちください。画面を閉じないでください。</Text>
         <IndeterminateProgressBar styles={styles} animating={visible} />
         <View accessible accessibilityLabel={`通算距離 ${integer}.${decimal}キロメートル`} style={styles.gpxImportOdometer}>
@@ -57,16 +63,16 @@ export function GpxImportProgressDialog({ visible, styles, odometerDistanceMeter
   );
 }
 
-/** 処理段階を待機中のユーザーへ分かりやすく伝える見出しを返す。 */
-function getProgressTitle(stage: GpxImportProgressStage): string {
+/** 処理段階を待機中のユーザーへ分かりやすく伝える見出しを、改行してよい位置で区切った文節の配列で返す。 */
+function getProgressTitle(stage: GpxImportProgressStage): DialogTitle {
   switch (stage) {
     case 'selecting':
-      return 'GPXファイルを準備しています…';
+      return ['GPXファイルを', '準備しています…'];
     case 'parsing':
-      return 'GPXを解析しています…';
+      return ['GPXを', '解析しています…'];
     case 'saving':
-      return 'GPXを保存しています…';
+      return ['GPXを', '保存しています…'];
     case 'refreshing':
-      return '表示を更新しています…';
+      return ['表示を', '更新しています…'];
   }
 }

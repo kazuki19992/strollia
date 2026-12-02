@@ -183,6 +183,26 @@ Expo managed checkoutでは `ios/` や `android/` が存在しない場合があ
 
 この挙動は独自のジェスチャ実装ではなく、React Navigationのnative stackを使って実現する。
 
+## 9.1 年間レポート(ストーリー)
+
+無料・期間限定(公開期間 `12-20`〜翌年 `01-15`)の年間振り返りストーリー。仕様は `docs/superpowers/specs/2026-11-24-annual-report-story-design.md`。
+
+- ルート: `src/app/annual-report.tsx`(`/annual-report`、トップレベル。月次レポートと同様に地図から開く)。レポートが無ければ地図へ戻す
+- 機能層: `src/features/annualReport/`。期間判定(`annualReportPeriod.ts`)、集計クエリ・集計(`annualReportQueries.ts` / `annualReportAggregator.ts`。前面で半月ずつステップ集計し、GPSポイントは必要な列だけを `local_date` のインデックス範囲で読む)、JSON保存(`annualReportRepository.ts`、`annual_reports` テーブル)、通知(`annualReportNotificationService.ts`)、ページ構成と文言(`annualReportPages.ts` / `annualReportCopy.ts`)
+- 状態: `useAnnualReportState`(集計の起動・途中再開・保存・閉じた後処理)、`useAnnualReportNotificationResponse`(通知タップで画面を開く)を `AppStateProvider` から結線する。評価(期間判定と保存済みレポートの読み込み)は起動初期化の完了時・前面復帰時・前面のまま0時を過ぎたときに行う。設定の「すべてのデータの削除」では、削除トランザクションの開始前に `invalidateForDataDeletion` で実行中の集計を無効化し(削除前のスナップショットで計算した結果が、ロック待ちのあと削除の後に保存されるのを防ぐ)、成功したら `resetAfterDataDeletion` で表示中のレポートと予約済み通知を破棄する。失敗したら `onDataDeletionFailed` で集計を再開する。GPS記録処理(`backgroundLocationTask` など)には触れない
+- 「お久しぶりです！」通知: 集計は前面でしか進まず、公開初日までに終わらない人には完成通知が届かないため、`useAnnualReportState` が起動初期化の完了後に1回だけ、12/20 9:00 の「お久しぶりです！ / 今年の移動をふりかえりませんか？」を予約する(`scheduleAnnualReportReminder`)。予約するのは 12/20 9:00 より前・今年の1/1〜12/15(レポートの集計期間と同じ範囲)の記録が7日以上・レポート未完成かつ完成通知が未予約・通知が許可済み(許可は求めない)のときだけで、開発用フラグ時は予約しない。完成通知と同じ識別子 `annual-report-{year}` を使うため、集計が先に終われば完成通知が上書きする(完成通知の予約は、同じ起動中の「お久しぶりです！」の予約処理を待ってから行う)。「すべてのデータを削除」では、集計中の年に加えて今年の枠も取り消す(集計期間外や1月の削除でも、記録のない人に届かないようにするため)。起動時の予約がまだ途中なら、それが終わってから取り消す。集計中に通知をタップしたときは、ふりかえりボタンと同じく「集計中」ダイアログを出す。仕様は `docs/superpowers/specs/2026-11-30-annual-report-reminder-design.md`
+- UI: `src/ui/components/annualReport/`(ストーリー画面と各ページ、固定ダーク配色の `annualReportStyles.ts`)。汎用部品として `StoryProgressBar` / `StoryTransitionView`(ズーム+ぼかし)/ `useStoryPlayer`(7秒自動送り・タップ・長押し)/ `useStoryTimeline` と、地図の `BadgeFloatingButton` を `src/ui/components/` に置く
+- 開発用フラグ: `EXPO_PUBLIC_ANNUAL_REPORT_ALWAYS_AVAILABLE=true`(`developmentFlags.annualReportAlwaysAvailable`)。期間外でも動作確認でき、記録7日以上の条件を無視し、起動ごとの再集計、レポートを開いたとき・閉じたときの保存データ削除(「保存データなし」から作り直す流れの確認用)、集計完了10秒後の通知予約、ふりかえりボタンの常時表示を行う。production ビルドには設定しない(`scripts/build-and-submit-ios.sh` は `false` を明示する)。設定が紛れ込んでも、`EXPO_PUBLIC_STROLLIA_BUILD_PROFILE=production` のビルドではコード側で常に無効にする
+
+## 9.2 Dynamic Island のイースターエッグ
+
+Dynamic Island のある iPhone の縦向きで、島の真下に「マーク / すとろりあ / Ver x.y.z」を並べた小さな黒い島を描く。実機では本物の島に隠れて見えず、スクリーンショットと App Switcher のサムネイルでだけ見える遊び要素。設計は `docs/superpowers/specs/2026-11-30-dynamic-island-easter-egg-design.md`。
+
+- 表示条件と位置は純粋関数 `resolveDynamicIslandEasterEggFrame`(`src/ui/dynamicIslandEasterEggFrame.ts`)が決める。iOS・`Platform.isPad === false`・上部 Safe Area 55pt 以上・縦向きのときだけ表示する。機種 ID のリストは持たず、上部 Safe Area の高さで島の有無を推定する(ノッチ機種は最大 50pt、島のある機種は 59pt 以上)
+- 絵柄は島(約 126×37pt)より小さい 118×33pt に固定する。島より大きいと実機で島のまわりにはみ出して見えるため。縦位置は「絵柄の中心 = 上部 Safe Area − 29.5pt」、左右は画面中央
+- 描画は `DynamicIslandEasterEgg`(`src/ui/components/`)。ルートレイアウト(`src/app/_layout.tsx`)の最前面に置き、どの画面でも映るようにする。`pointerEvents="none"` でタップを奪わず、VoiceOver からも隠す。色は島を模すためテーマに関係なく黒地に白文字で固定する
+- シミュレータでの確認(2026-11-30): iPhone 17 Pro Max・iPhone Air ではスクリーンショットに写り、本物の島の範囲に収まる(Simulator の画面表示では島に完全に隠れる)。iPhone 16e(ノッチ)、iPad mini、iPhone Duo(閉じた状態・開いた状態とも)では表示されない。新しい形の端末が出たら、ここに確認結果を足す
+
 ## 10. 将来の拡張余地
 
 将来的に以下を追加しやすいようにする。
@@ -215,6 +235,8 @@ iOSでは `showsBackgroundLocationIndicator: false` を維持しつつ、Core Lo
 位置情報の保存処理は前景・背景で共通の記録フローを使用する。セッションはGrid補間起点や最新GPS点を保持・取得せず、配信バッファ、時系列ソート、有効滞在場所の取得、Recorderへの委譲、保存後の実績処理だけを担う。吸着の入場・退出状態とVisited Grid補間起点は`location_recording_state`のID=`1`単一行を正とするため、前景・背景・JSプロセス再生成後も共有される。
 
 1観測はSQLite排他トランザクション内で、永続吸着状態とGrid補間起点、保存判定用の最新GPS点を読み、古い観測の除外、吸着判定、有効座標による保存判定、Visited Grid、GPS点挿入、日別距離の差分加算、状態更新までを確定する。GPS点が保存対象外でもVisited Gridと吸着状態を更新し、セルを更新できた有効座標は次のGrid補間起点として保存する。滞在場所取得が一時的に失敗した観測は生座標を使いつつ吸着状態を維持する。トランザクション確定後、保存済みGPS点だけを実績処理へ渡す。バッチ後半の記録に失敗した場合は失敗観測以降だけを再キューし、先に確定した点の実績処理を終えてから元の記録エラーを返す。実績処理の失敗は警告に留め、記録エラーを上書きしない。
+
+排他トランザクション(`src/db/database.ts` の `withExclusiveTransaction`)は、トランザクション開始直後に `busy_timeout` を設定し、続けて行を変更しない書き込み(`UPDATE app_settings SET key = key WHERE 0`)で書き込みロックを確保してから処理本体を実行する。expo-sqlite の `withExclusiveTransactionAsync` は別接続で遅延トランザクション(`BEGIN`)を開始するため、読み込み後の書き込みへの格上げ時に他接続(フォアグラウンドの実績保存など)が先にコミットしていると、WALでは `busy_timeout` を待たずに即 `database is locked` になり、その観測の記録とスポット到達判定が失われる。先にロックを確保すれば、競合時はロック取得側で `busy_timeout` まで待つ。
 
 権限状態ごとの保存元は以下とする。
 
@@ -292,3 +314,37 @@ GPSログ保存、行政区域解決、実績評価、通知・演出は責務�
 あとから実績定義を追加した場合でも、保存済みの進捗データから再評価し、すでに条件を満たしている実績を付与できるようにする。総移動距離は既存GPSログを含めて再評価し、ログ記録日数は既存daily_logsを含めて再評価し、都道府県・市区町村は行政区域記録機能の追加後に保存された訪問エリアの訪問数を対象にする。
 
 詳細は `docs/achievements.md` を参照する。
+
+## 14. ネイティブプロジェクト生成とローカルconfig plugin
+
+`ios/` と `android/` はgit管理せず、ビルドのたびに `expo prebuild` で生成する(CNG)。生成物を手で編集しても次のビルドで消えるため、ネイティブ設定の変更は `app.json` の `plugins` か、リポジトリ直下 `plugins/` のローカルconfig pluginで行う。
+
+| プラグイン                                | 目的                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins/withPodDeploymentTargetFloor.js` | Xcode 27 はiOS 15.0未満のデプロイメントターゲットをエラーにする。`react_native_post_install` はPod本体のターゲットしか引き上げないため、Sentry・RevenueCat・RNSVG・view-shot などのリソースバンドル用ターゲットが古い値のまま残る。Podfileの `post_install` 末尾で全Podターゲットを、Podfileの `platform :ios` と同じ値(下記の対応下限18.0)まで引き上げる |
+
+### iOSの対応下限
+
+iOSの対応下限は 18.0 とし、`app.json` の `expo-build-properties` プラグインで `ios.deploymentTarget` を指定する。Expo SDK 58 のテンプレート既定値(16.4)をそのまま使わないのは、iOS 16〜17 の端末は少なく、古いOSの互換を保つコストに見合わないため。この値は `Podfile.properties.json` を通じて Podfile の `platform :ios` とアプリ本体ターゲットの `IPHONEOS_DEPLOYMENT_TARGET` に反映され、`withPodDeploymentTargetFloor` もこの値を下限に使う。
+
+### UISceneライフサイクル
+
+iOS 27 SDKでビルドしたアプリは UIScene ライフサイクルの採用が必須で、未採用だと起動直後に UIKit が強制終了させる(`UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`)。Expo SDK 57 のテンプレートは未対応だったため、SDK 58 へ移行して対応した。SDK 58 の prebuild は次の構成を生成する。
+
+- `SceneDelegate.swift`(`ExpoAppSceneDelegate` を継承)がwindowを作り、React Nativeを起動する
+- `AppDelegate` は `ExpoReactNativeFactoryProvider` に準拠し、React Nativeのfactoryを作って保持するだけにする
+- `Info.plist` の `UIApplicationSceneManifest` に単一ウィンドウのSceneDelegateを登録する
+
+この構成は `src/config/__tests__/nativePermissionsPrebuild.test.ts` で回帰を検知する。Scene方式では、OSがアプリをバックグラウンドで再起動したときにSceneが接続されずReact Nativeが起動しない可能性がある。バックグラウンドGPS記録への影響は実機で確認すること。
+
+### 依存パッケージへのパッチ(patch-package)
+
+上流で未修正の不具合は `patch-package` で `node_modules` を書き換えて回避する。パッチは `patches/<パッケージ名>+<バージョン>.patch` に置き、`npm install` / `npm ci` の `postinstall` で自動適用される(EAS Buildも同じ)。パッケージを更新したらパッチを作り直し、上流で直っていれば削除する。
+
+| パッチ               | 理由                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expo-notifications` | 通知権限の取得(`ExpoNotificationsPermissionsRequester.getPermissions()`)は、Expoモジュール共通の非同期関数キュー上で `getNotificationSettings` の完了ハンドラをセマフォで待つ。iOS 27.2では通知設定の取得自体はOS側で完了するのに、待機中のセマフォが解放されず共通キューが塞がる(シミュレータで確認。実機は未確認)。後続の `expo-location` などの呼び出しも返らなくなり、Plusユーザーは起動画面から先へ進めなくなる(無料ユーザーも実績通知のタイミングで止まる)。取得を `Task.detached` で別エグゼキュータへ移し、結果だけをセマフォで受け取る。expo-notifications 58.1.9 時点で上流未修正 |
+
+パッチの適用と内容は `src/config/__tests__/nativeDependencyPatches.test.ts` で検証する。インストール済みバージョンとパッチのバージョンがずれるとテストが失敗するので、更新時の作り直し漏れに気づける。
+
+ローカルconfig pluginはNodeから直接読み込まれるためCommonJSで書く。Podfileなど文字列を書き換える処理は純粋関数として切り出し、`plugins/__tests__/` で単体テストする。prebuild結果への反映は `src/config/__tests__/nativePermissionsPrebuild.test.ts` で実際にprebuildして検証する。

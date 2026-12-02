@@ -84,10 +84,14 @@ export default function MapRoute(): React.ReactElement {
           onOpenDailyLogs={s.openDailyLogs}
           onOpenAchievements={s.openAchievements}
           onOpenMonthlyReport={s.openMonthlyReport}
+          areActionsDisabled={s.isOpeningMonthlyReport}
           onToggleMapType={s.toggleMapType}
           onUpdateShowPhotosOnMap={s.updateShowPhotosOnMap}
           onUpdateShowStayPlacesOnMap={s.updateShowStayPlacesOnMap}
           onOpenSettings={s.openSettings}
+          isAnnualReportAvailable={Boolean(s.annualReport) || s.isAnnualReportAggregating}
+          annualReportDaysLeft={s.annualReportDaysLeft}
+          onOpenAnnualReport={s.openAnnualReport}
           onRequestLocationPermission={s.requestLocationPermission}
           onRecenterOnUserLocation={s.recenterOnUserLocation}
         />

@@ -1,4 +1,9 @@
-import { pathnameToScreenMode, pathnameToSettingsSentryScreenName, pathnameToDailyLogsSentryScreenName } from '@/ui/pathnameToScreenMode';
+import {
+  pathnameToAchievementsSentryScreenName,
+  pathnameToScreenMode,
+  pathnameToSettingsSentryScreenName,
+  pathnameToDailyLogsSentryScreenName,
+} from '@/ui/pathnameToScreenMode';
 
 describe('pathnameToScreenMode', () => {
   it('ルートパス "/" は map を返す', () => {
@@ -25,8 +30,16 @@ describe('pathnameToScreenMode', () => {
     expect(pathnameToScreenMode('/achievements')).toBe('achievements');
   });
 
+  it('"/achievements/01a0c450-6c00-7000-8000-000000000001" は achievements を返す', () => {
+    expect(pathnameToScreenMode('/achievements/01a0c450-6c00-7000-8000-000000000001')).toBe('achievements');
+  });
+
   it('"/monthly-report" は monthlyReport を返す', () => {
     expect(pathnameToScreenMode('/monthly-report')).toBe('monthlyReport');
+  });
+
+  it('"/annual-report" は annualReport を返す', () => {
+    expect(pathnameToScreenMode('/annual-report')).toBe('annualReport');
   });
 
   it('"/settings" は settings を返す', () => {
@@ -78,6 +91,32 @@ describe('pathnameToSettingsSentryScreenName', () => {
 
   it('設定系でないパスは Settings:SettingsHome にフォールバックする', () => {
     expect(pathnameToSettingsSentryScreenName('/map')).toBe('Settings:SettingsHome');
+  });
+});
+
+describe('pathnameToAchievementsSentryScreenName', () => {
+  it('"/achievements" は Achievements:AchievementList を返す', () => {
+    expect(pathnameToAchievementsSentryScreenName('/achievements')).toBe('Achievements:AchievementList');
+  });
+
+  it('"/achievements/" は Achievements:AchievementList を返す', () => {
+    expect(pathnameToAchievementsSentryScreenName('/achievements/')).toBe('Achievements:AchievementList');
+  });
+
+  it('"/achievements/[packId]" は Achievements:LandmarkPackDetail を返す', () => {
+    expect(pathnameToAchievementsSentryScreenName('/achievements/01a0c450-6c00-7000-8000-000000000001')).toBe(
+      'Achievements:LandmarkPackDetail',
+    );
+  });
+
+  it('"/achievements/[packId]/[date]" は Achievements:LandmarkPackDailyLogDetail を返す', () => {
+    expect(pathnameToAchievementsSentryScreenName('/achievements/01a0c450-6c00-7000-8000-000000000001/2026-04-12')).toBe(
+      'Achievements:LandmarkPackDailyLogDetail',
+    );
+  });
+
+  it('実績系でないパスは Achievements:AchievementList にフォールバックする', () => {
+    expect(pathnameToAchievementsSentryScreenName('/settings')).toBe('Achievements:AchievementList');
   });
 });
 

@@ -11,6 +11,7 @@ import type { ScreenMode } from './appTypes';
  * - `/daily-logs` 以下 → `'dailyLogs'`
  * - `/achievements` → `'achievements'`
  * - `/monthly-report` → `'monthlyReport'`
+ * - `/annual-report` → `'annualReport'`
  * - `/settings` 以下 → `'settings'`
  * - 未知のパスは `'map'` にフォールバックする
  */
@@ -28,6 +29,8 @@ export function pathnameToScreenMode(pathname: string): ScreenMode {
       return 'achievements';
     case 'monthly-report':
       return 'monthlyReport';
+    case 'annual-report':
+      return 'annualReport';
     case 'settings':
       return 'settings';
     default:
@@ -74,6 +77,32 @@ export function pathnameToSettingsSentryScreenName(pathname: string): string {
   }
 
   return 'Settings:SettingsHome';
+}
+
+/**
+ * expo-router のパス名から Sentry 用の実績系子画面名を解決する。
+ *
+ * 実績スタック内の子ルートは `Achievements:ルート名` の形式で Sentry へ送る。
+ * 実績一覧とスポットパック詳細をクラッシュ発生画面として区別するために必要。
+ */
+export function pathnameToAchievementsSentryScreenName(pathname: string): string {
+  if (!pathname.startsWith('/achievements')) {
+    return 'Achievements:AchievementList';
+  }
+
+  const after = pathname.slice('/achievements'.length);
+
+  if (after === '' || after === '/') {
+    return 'Achievements:AchievementList';
+  }
+
+  // /achievements/[packId]/[date] → Achievements:LandmarkPackDailyLogDetail(パック詳細から開く日別記録詳細)
+  if (after.slice(1).includes('/')) {
+    return 'Achievements:LandmarkPackDailyLogDetail';
+  }
+
+  // /achievements/[packId] → Achievements:LandmarkPackDetail
+  return 'Achievements:LandmarkPackDetail';
 }
 
 /**

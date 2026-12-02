@@ -33,6 +33,17 @@ describe('appStyles 分割後のキー網羅検証', () => {
       expect(styles.appUpdateNoticeDialogContent).toBeDefined();
       expect(styles.confettiLayer).toBeDefined();
       expect(styles.confettiPiece).toBeDefined();
+      expect(styles.landmarkSpotNumberBadgeMap).toBeDefined();
+      expect(styles.landmarkPackMapLabelRow).toBeDefined();
+      expect(styles.landmarkPackMapLabelCushion).toBeDefined();
+      expect(styles.landmarkPackMapLabelText).toBeDefined();
+    });
+
+    test('埋め込み地図のスポットラベルは太字にせず、テーマの半透明面を座布団に敷く', () => {
+      const styles = createAchievementStyles(theme);
+
+      expect(StyleSheet.flatten(styles.landmarkPackMapLabelText)).toMatchObject({ fontWeight: '400' });
+      expect(StyleSheet.flatten(styles.landmarkPackMapLabelCushion)).toMatchObject({ backgroundColor: theme.colors.surfaceOverlay });
     });
   });
 
@@ -81,7 +92,10 @@ describe('appStyles 分割後のキー網羅検証', () => {
       const styles = createDailyLogStyles(theme);
 
       expect(styles.dailyLogDetailCapture).toBeDefined();
+      expect(styles.altitudeProfileChart).toBeDefined();
+      expect(styles.altitudeProfileAxisLabel).toBeDefined();
       expect(styles.routeMapFrame).toBeDefined();
+      expect(styles.altitudeProfileChart).toBeDefined();
       expect(styles.stepSliderThumb).toBeDefined();
       expect(styles.rangeSliderFill).toBeDefined();
       expect(styles.gifFrameContainer).toBeDefined();
@@ -138,7 +152,7 @@ describe('appStyles 分割後のキー網羅検証', () => {
       expect(styles.reportNavigationOverlay).toBeDefined();
     });
 
-    test('全393キーが存在する（過不足なし）', () => {
+    test('全465キーが存在する（過不足なし）', () => {
       const styles = createStyles(theme);
       const keys = Object.keys(styles);
 
@@ -149,7 +163,29 @@ describe('appStyles 分割後のキー網羅検証', () => {
       //       + 端末未ダウンロード写真のインライン案内3キー + GPXインポートODO表示5キー
       //       + 更新通知ダイアログ1キー
       //       + マップ表示設定中の背景ダッシュボード減光1キー
-      expect(keys.length).toBe(393);
+      //       + 高度プロファイル7キー
+      //       + 汎用プログレスバー(AppProgressBar)2キー + リスト行footerスロット1キー
+      //       + 実績画面のスポットセクション6キー
+      //       + スポット行番号バッジ・到達スタンプ6キー
+      //       + パック詳細画面のレイアウト3キー + 埋め込み地図3キー
+      //       + 地図マーカーバッジ(白リング・影)4キー
+      //       - パックトロフィーの減光(landmarkPackTrophyDim)1キー(シルエット表示へ置き換え)
+      //       + 埋め込み地図の拡大時スポットラベル(行・座布団・文字)3キー
+      //       + 横画面の2段レイアウト(twoPaneRow・twoPanePane)2キー
+      //       + 移動地図の高さいっぱい表示(routeMapFrameFill)1キー
+      //       + 日ごとの記録詳細の横画面右ペイン(dailyLogDetailMapPane)1キー
+      //       + 設定のPlus案内の2列レイアウト(settingsSubscriptionColumns・TextColumn・ActionsBottom・ImageColumn)4キー
+      //       + パック詳細の特記事項(landmarkPackNoticeText)1キー
+      //       + 複数地点スポットの地点行の字下げ(landmarkAreaRowIndent)1キー
+      //       + ラベル(labelBadge・labelBadgeText、旧plusBadge)2キー + リスト行titleAccessoryスロット(appListItemTitleRow・TitleInRow)2キー
+      //       + Plus用パックのグラデーション導線(landmarkPackTeaser・HiddenArea・CtaArea)3キー
+      //       + 購入導線の販促文(landmarkPackTeaserPromotion・Headline・Examples・Note)4キー + 説明文の中央揃え(descriptionTextCentered)1キー
+      //       + ストーリー進行バー(storyProgressRow・Segment・Fill)3キー
+      //       + バッジ付きフローティングボタン(badgeFloatingButton・Container・Label・Badge・BadgeText)5キー
+      //       + 共通ダイアログのタイトル行(dialogHeader・HeaderSpacer・Title・TitleText・HeaderCloseButton)5キー
+      //       - タイトル行へ移したダイアログの旧タイトル(gifProgressTitle・gifRangeTitle)2キー
+      //       + Dynamic Islandのイースターエッグ(dynamicIslandEasterEgg・Icon・TextColumn・Name・Version)5キー
+      expect(keys.length).toBe(465);
     });
   });
 });

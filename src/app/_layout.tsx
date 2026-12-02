@@ -8,15 +8,22 @@ import { updateSentryScreenContext } from '@/config/sentry';
 import { AchievementDialog } from '@/ui/components/AchievementDialog';
 import { AchievementUnlockModal } from '@/ui/components/AchievementUnlockModal';
 import { AppUpdateNoticeDialog } from '@/ui/components/AppUpdateNoticeDialog';
+import { DynamicIslandEasterEgg } from '@/ui/components/DynamicIslandEasterEgg';
 import { FirstLaunchTutorialDialog } from '@/ui/components/FirstLaunchTutorialDialog';
 import { GpxImportProgressDialog } from '@/ui/components/GpxImportProgressDialog';
 import { PhotoLibrarySyncDialog } from '@/ui/components/PhotoLibrarySyncDialog';
 import { PhotoPreviewModals } from '@/ui/components/PhotoPreviewModals';
 import { PhotoDeletedDialog } from '@/ui/components/PhotoDeletedDialog';
+import { AnnualReportAggregatingDialog } from '@/ui/components/AnnualReportAggregatingDialog';
 import { PremiumPaywallModal } from '@/ui/components/PremiumPaywallModal';
 import { TopToast } from '@/ui/components/TopToast';
 import { AppStateProvider, useAppState } from '@/ui/state/AppStateProvider';
-import { pathnameToScreenMode, pathnameToDailyLogsSentryScreenName, pathnameToSettingsSentryScreenName } from '@/ui/pathnameToScreenMode';
+import {
+  pathnameToAchievementsSentryScreenName,
+  pathnameToScreenMode,
+  pathnameToDailyLogsSentryScreenName,
+  pathnameToSettingsSentryScreenName,
+} from '@/ui/pathnameToScreenMode';
 import { resolveSentryScreenName } from '@/ui/sentryScreen';
 
 /**
@@ -43,6 +50,8 @@ function RootLayoutContent(): React.ReactElement {
       screenName = pathnameToSettingsSentryScreenName(pathname);
     } else {
       screenName = resolveSentryScreenName({
+        // 実績一覧からペイウォールを開く導線があるため、早期分岐させず前面表示の優先度に委ねる
+        achievementsScreenName: pathnameToAchievementsSentryScreenName(pathname),
         dailyLogsScreenName: pathnameToDailyLogsSentryScreenName(pathname),
         firstLaunchTutorialMode: s.isFirstLaunchTutorialVisible
           ? s.firstLaunchTutorialMode === 'replay'
@@ -128,6 +137,7 @@ function RootLayoutContent(): React.ReactElement {
       <FirstLaunchTutorialDialog
         visible={s.isFirstLaunchTutorialVisible}
         styles={s.styles}
+        theme={s.theme}
         completionButtonLabel={s.firstLaunchTutorialMode === 'replay' ? '閉じる' : '地図で確認する'}
         onComplete={s.completeFirstLaunchTutorial}
         crashReportingEnabled={s.crashReportingEnabled}
@@ -160,6 +170,13 @@ function RootLayoutContent(): React.ReactElement {
         stage={s.gpxImportProgressStage}
       />
 
+      {/* 年間レポートの集計中にふりかえりボタンを押したときの案内 */}
+      <AnnualReportAggregatingDialog
+        visible={s.isAnnualReportAggregatingDialogVisible}
+        styles={s.styles}
+        onClose={s.closeAnnualReportAggregatingDialog}
+      />
+
       {/* 削除済みのときだけモーダルで止め、再読み込み導線を出す(設計書 §4.5) */}
       <PhotoDeletedDialog
         visible={s.photoUnavailableReason === 'deleted'}
@@ -182,6 +199,9 @@ function RootLayoutContent(): React.ReactElement {
         onClose={s.closeAppUpdateNotice}
         onOpenStorePage={s.openAppStorePage}
       />
+
+      {/* Dynamic Island の真下に描く隠し要素。どの画面のスクリーンショットにも映るよう最前面(最後の兄弟要素)に置く */}
+      <DynamicIslandEasterEgg styles={s.styles} appVersion={s.appVersion} />
     </>
   );
 }
@@ -199,7 +219,10 @@ function useRouterNavigator() {
       openMap: () => router.back(),
       openDailyLogs: () => router.push('/daily-logs'),
       openAchievements: () => router.push('/achievements'),
+      openLandmarkPack: (packId: string) => router.push(`/achievements/${packId}`),
+      closeLandmarkPack: () => router.back(),
       openMonthlyReport: () => router.push('/monthly-report'),
+      openAnnualReport: () => router.push('/annual-report'),
       openSettings: () => router.push('/settings'),
       openStayPlaces: () => router.push('/settings/stay-places'),
     }),

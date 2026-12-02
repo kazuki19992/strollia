@@ -16,6 +16,7 @@ import { parseGpxToLocationPoints } from '@/features/import/gpxImporter';
 import { pickAndReadGpxFile } from '@/features/import/gpxImportService';
 import { GpxImportInterruptedError, importLocationPointsFromGpx } from '@/features/import/importRepository';
 import type { GpxImportResult } from '@/features/import/importRepository';
+import { getLandmarkDetectionSnapshotForRecording } from '@/features/landmarks/landmarkRecordingService';
 import { beginGpxImportPriority } from '@/features/location/gpxImportPriority';
 import { flushLocationsBufferedDuringGpxImport } from '@/features/location/locationRecordingSession';
 import {
@@ -61,6 +62,9 @@ import { useCurrentAreaLabel } from '@/ui/hooks/useCurrentAreaName';
 import { usePremiumAccess } from '@/ui/hooks/usePremiumAccess';
 import { useVisitedGridOverlay } from '@/ui/hooks/useVisitedGridOverlay';
 import { useMonthlyReportNotificationResponse } from '@/ui/hooks/useMonthlyReportNotificationResponse';
+import { useAnnualReportNotificationResponse } from '@/ui/hooks/useAnnualReportNotificationResponse';
+import { useAnnualReportState, type AnnualReportState } from '@/ui/hooks/useAnnualReportState';
+import type { AnnualReportPayloadV1 } from '@/features/annualReport/annualReportTypes';
 import { useUserLocationIconSetting } from '@/ui/hooks/useUserLocationIconSetting';
 import { useMapFollowState } from '@/ui/hooks/useMapFollowState';
 import { usePhotoClusters } from '@/ui/hooks/usePhotoClusters';
@@ -76,6 +80,7 @@ import { useLocationRecordingSync } from '@/ui/hooks/useLocationRecordingSync';
 import { useAchievementState } from '@/ui/hooks/useAchievementState';
 import { useAppInitialization } from '@/ui/hooks/useAppInitialization';
 import { appendFirstLaunchUpdateNoticeAcknowledgement, useAppUpdateNoticeState } from '@/ui/hooks/useAppUpdateNoticeState';
+import { type LandmarkPackDetail, type LandmarkPackListItem, useLandmarkPackState } from '@/ui/hooks/useLandmarkPackState';
 import { useStayPlaceState } from '@/ui/hooks/useStayPlaceState';
 import type { PremiumAccessState, PremiumOfferingSummary } from '@/features/premium/revenueCatAccess';
 import type { AchievementListItem, PendingAchievementNotification } from '@/features/achievements/achievementRepository';
@@ -158,6 +163,14 @@ export type AppStateContextValue = {
   monthlyReportPoints: LocationPoint[];
   /** 月次エリアレポート。 */
   monthlyAreaReport: MonthlyAreaReport | null;
+  /** 表示できる年間レポート。公開期間中かつ集計完了のときだけ非null。 */
+  annualReport: AnnualReportPayloadV1 | null;
+  /** 年間レポートの公開終了までの残り日数(終了日当日は1)。annualReport が null で集計中でもないときは null。 */
+  annualReportDaysLeft: number | null;
+  /** 公開期間中で、年間レポートをまだ集計している(完成していない)か。地図のふりかえりボタンはこの間も表示する。 */
+  isAnnualReportAggregating: boolean;
+  /** 集計中にふりかえりボタンを押したときの「集計中」ダイアログを表示しているか。 */
+  isAnnualReportAggregatingDialogVisible: boolean;
   /** 登録済みの滞在場所。 */
   stayPlaces: StayPlace[];
   /** 現在の契約状態で共有・記録に使う滞在場所。未解決・失敗時はnull。 */
@@ -308,6 +321,10 @@ export type AppStateContextValue = {
   closeAchievementUnlockModal: () => void;
   /** 実績をXへシェアする。 */
   shareAchievementToX: (achievement: AchievementDefinition) => void;
+  /** スポットパックの到達状況(実績画面のスポットセクション用)。 */
+  landmarkPackItems: LandmarkPackListItem[];
+  /** パックIDからパック詳細画面の表示データを取得する。未知のIDはnull。 */
+  getLandmarkPackDetail: (packId: string) => LandmarkPackDetail | null;
 
   // プレミアム
   /** プレミアムアクセス状態。 */
@@ -416,8 +433,28 @@ export type AppStateContextValue = {
   openDailyLogs: () => void;
   /** 実績画面へ移動する。 */
   openAchievements: () => void;
-  /** 月次レポート画面へ移動する(Plusゲート付き)。 */
+  /** スポットパック詳細画面へ移動する。 */
+  openLandmarkPack: (packId: string) => void;
+  /** スポットパック詳細画面を閉じて実績一覧へ戻る。 */
+  closeLandmarkPack: () => void;
+  /** 月次レポート画面へ移動する(Plusゲート付き)。開いている途中の再呼び出しは無視する。 */
   openMonthlyReport: () => void;
+  /**
+   * 月次レポートを開いている途中(Plus確認・先月分の集計中)か。
+   * 集計中の連打で押した回数だけレポートが開かないよう、地図のボタンをこの間すべて無効にする。
+   */
+  isOpeningMonthlyReport: boolean;
+  /** 年間レポート画面へ移動する。集計中なら「集計中」ダイアログを出し、表示できるレポートがなければ何もしない。 */
+  openAnnualReport: () => void;
+  /** 「集計中」ダイアログを閉じる。 */
+  closeAnnualReportAggregatingDialog: () => void;
+  /** 年間レポート画面を閉じて地図へ戻る。 */
+  closeAnnualReport: () => void;
+  /**
+   * 閉じるボタン以外(Androidの戻る・スワイプ・リダイレクトなど)で年間レポート画面を離れたときに呼ぶ。
+   * 閉じたときの後処理(開発用フラグ時の保存データ削除と作り直し)だけを行い、画面遷移はしない。
+   */
+  notifyAnnualReportLeft: () => void;
   /** 設定画面へ移動する。 */
   openSettings: () => void;
   /** 滞在場所の設定画面へ移動する。 */
@@ -458,8 +495,14 @@ type AppStateProviderProps = {
     openDailyLogs?: () => void;
     /** 実績画面へ移動する。 */
     openAchievements?: () => void;
+    /** スポットパック詳細画面へ移動する。 */
+    openLandmarkPack?: (packId: string) => void;
+    /** スポットパック詳細画面を閉じて実績一覧へ戻る。 */
+    closeLandmarkPack?: () => void;
     /** 月次レポート画面へ移動する。 */
     openMonthlyReport?: () => void;
+    /** 年間レポート画面へ移動する。 */
+    openAnnualReport?: () => void;
     /** 設定画面へ移動する。 */
     openSettings?: () => void;
     /** 滞在場所の設定画面へ移動する。 */
@@ -572,6 +615,13 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
    * 未読み込み(初期値 null)のときはディープリンク等の直接到達を示す。
    */
   const loadedMonthlyReportMonthRef = useRef<string | null>(null);
+  /** 月次レポートを開いている途中か(画面のボタン無効化用)。 */
+  const [isOpeningMonthlyReport, setIsOpeningMonthlyReport] = useState(false);
+  /**
+   * 月次レポートを開いている途中かの同期フラグ。
+   * state の反映(ボタンの無効化)より前に届いた連打や通知タップも確実に弾くため、ref で判定する。
+   */
+  const isOpeningMonthlyReportRef = useRef(false);
 
   const {
     stayPlaces,
@@ -601,16 +651,33 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     initializeAchievementReviewState,
     requestAchievementNotificationPermissionIfNeeded,
   } = useAchievementState();
+  const { landmarkPackItems, getLandmarkPackDetail, reloadLandmarkState } = useLandmarkPackState(premiumAccessState.isPlusActive);
 
   // useLocationRecordingSync に渡す安定したコールバックラッパー。
-  // ref 経由で実装しているため空 deps で問題ない。
+  // ref 経由で実装しているため空 deps で問題ない(reloadLandmarkState も useCallback で
+  // 安定化済みなので、deps に入れても識別子は変わらない)。
   // これらを useCallback で安定化しないと deps 変化で refreshData が毎レンダーで再生成され
   // effect が無限ループする。
   const stableIncrementVisitedGridRefreshVersion = useCallback(() => incrementVisitedGridRefreshVersionRef.current(), []);
   const stableEvaluateAchievementsIfDialogIdle = useCallback(() => evaluateAchievementsIfDialogIdleRef.current(), []);
+  /**
+   * 実績の再読み込みに、スポット到達記録の再読み込みを相乗りさせた安定コールバック。
+   *
+   * スポット到達は実績評価と同じ契機(GPS保存後・フォアグラウンド復帰・起動時・全削除後)で
+   * 更新されるため、経路を分けずに実績再読み込みへ束ねる。これを行わないと、到達しても
+   * 実績画面を開き直すまで一覧の分数とトロフィー表示が古いままになる。
+   *
+   * スポット側の失敗で実績の再読み込み結果を捨てないよう、`reloadLandmarkState` の失敗は
+   * ここで飲み込んで警告だけ残す。
+   */
   const stableRefreshAchievementState = useCallback(
-    (...args: Parameters<typeof refreshAchievementStateRef.current>) => refreshAchievementStateRef.current(...args),
-    [],
+    async (...args: Parameters<typeof refreshAchievementStateRef.current>) => {
+      await refreshAchievementStateRef.current(...args);
+      await reloadLandmarkState().catch((error: unknown) => {
+        console.warn('Failed to reload landmark visits:', error);
+      });
+    },
+    [reloadLandmarkState],
   );
 
   const {
@@ -902,6 +969,18 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     }
   }, []);
 
+  /**
+   * 全削除の前後に年間レポートの集計・表示を扱う関数群。
+   * useAnnualReportState はこのコールバックより後で呼ぶため、ref 経由で最新の関数を参照する。
+   */
+  const annualReportDataDeletionRef = useRef<
+    Pick<AnnualReportState, 'invalidateForDataDeletion' | 'resetAfterDataDeletion' | 'onDataDeletionFailed'>
+  >({
+    invalidateForDataDeletion: () => undefined,
+    resetAfterDataDeletion: () => undefined,
+    onDataDeletionFailed: () => undefined,
+  });
+
   /** 確認ダイアログを挟んで保存済みデータを全削除する。 */
   const deleteAllData = useCallback(async (): Promise<void> => {
     Alert.alert('すべてのデータを削除', '保存済みのGPSログ、訪問エリア、実績の解除状況をすべて削除します。この操作は取り消せません。', [
@@ -910,9 +989,20 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
         text: '削除する',
         style: 'destructive',
         onPress: () => {
+          // 削除は別接続の排他トランザクションで行われ、その間も年間レポートの集計は削除前のデータで計算を続ける。
+          // その保存がロック待ちのあと削除の後に書き込まれないよう、削除を始める前に集計を無効化する
+          annualReportDataDeletionRef.current.invalidateForDataDeletion();
           deleteAllUserData()
+            .catch((error: unknown) => {
+              // データは残っているため、止めた集計を再開してから失敗を伝える
+              annualReportDataDeletionRef.current.onDataDeletionFailed();
+              throw error;
+            })
             .then(async () => {
-              await refreshDeletedUserDataState(refreshData, refreshAchievementState);
+              // 削除したレポートを表示・共有し続けたり、予約済みの通知が届いたりしないようにする
+              annualReportDataDeletionRef.current.resetAfterDataDeletion();
+              // 全削除では landmark_spot_visits / landmark_area_visits も消えるため、スポット・地点の到達も合わせて読み直す
+              await refreshDeletedUserDataState(refreshData, stableRefreshAchievementState);
               // 取り消せない操作の完了は、見落としやすいトーストではなくAlertで明示する
               Alert.alert('削除完了', DELETE_ALL_DATA_SUCCESS_MESSAGE);
             })
@@ -922,7 +1012,7 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
         },
       },
     ]);
-  }, [refreshAchievementState, refreshData]);
+  }, [stableRefreshAchievementState, refreshData]);
 
   /**
    * 起動時読み込みとSentry両方へ不具合レポート設定を反映するsetter。
@@ -1013,7 +1103,7 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     refreshData,
     synchronizeLocationRecordingMode,
     initializeAchievementReviewState,
-    refreshAchievementState,
+    refreshAchievementState: stableRefreshAchievementState,
     requestAchievementNotificationPermissionIfNeeded,
     snapshotPremiumAccessUpdateVersion,
     setKeepScreenAwake,
@@ -1029,6 +1119,27 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
   });
 
   useMonthlyReportNotificationResponse({ isReady, onOpenMonthlyReport: openMonthlyReport });
+
+  // 待たせた通知タップは、表示できるようになった時点のレンダーの openAnnualReport で開く
+  const annualReportState = useAnnualReportState({ isReady, onDeferredOpen: () => openAnnualReport() });
+  /** 集計中にふりかえりボタンを押したときの「集計中」ダイアログの表示状態。 */
+  const [isAnnualReportAggregatingDialogVisible, setIsAnnualReportAggregatingDialogVisible] = useState(false);
+  /** 「集計中」ダイアログを閉じる。 */
+  const closeAnnualReportAggregatingDialog = useCallback(() => setIsAnnualReportAggregatingDialogVisible(false), []);
+  annualReportDataDeletionRef.current = annualReportState;
+  // 保存済みレポートの読み込みが終わるまで待ってから通知タップを処理する(コールドスタートで取りこぼさないため)
+  useAnnualReportNotificationResponse({
+    isReady: isReady && annualReportState.hasEvaluated,
+    onOpenAnnualReport: (year) => {
+      if (annualReportState.availableReport?.year === year) {
+        openAnnualReport();
+        return;
+      }
+      // 背面から戻った直後は前面復帰の評価がまだ終わっておらず、表示状態が古いことがある。
+      // 本番では次の評価が終わるまでだけ待ち(表示できなければ地図のまま)、開発用フラグ時は作り直しが終わるまで待つ
+      annualReportState.deferNotificationOpen(year);
+    },
+  });
 
   useKeepScreenAwake({ enabled: keepScreenAwake, appState, tag: KEEP_AWAKE_TAG });
   useAchievementDialogEffects({
@@ -1047,6 +1158,7 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     shouldPersist: shouldPersistForegroundLocation,
     onLocation: shouldDisplayCustomLocation ? applyUserLocation : undefined,
     getActiveStayPlaces: getActiveStayPlacesForRecording,
+    getLandmarkDetection: getLandmarkDetectionSnapshotForRecording,
     onError: (error: unknown) => {
       setMessage(error instanceof Error ? error.message : 'フォアグラウンド位置情報の取得に失敗しました。');
     },
@@ -1112,7 +1224,7 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
 
   /** 実績画面へ移動する。 */
   function openAchievements(): void {
-    refreshAchievementState().catch(() => undefined);
+    stableRefreshAchievementState().catch(() => undefined);
     if (navigator?.openAchievements) {
       triggerLightImpactHaptic();
       navigator.openAchievements();
@@ -1121,8 +1233,35 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     }
   }
 
+  /**
+   * スポットパック詳細画面へ移動する。
+   *
+   * 施錠中の行はペイウォールへ振り分けられるため、ここへ来るのはPlus有効時だけである。
+   */
+  function openLandmarkPack(packId: string): void {
+    if (navigator?.openLandmarkPack) {
+      triggerLightImpactHaptic();
+      navigator.openLandmarkPack(packId);
+    }
+  }
+
+  /** スポットパック詳細画面を閉じて実績一覧へ戻る。 */
+  function closeLandmarkPack(): void {
+    if (navigator?.closeLandmarkPack) {
+      triggerLightImpactHaptic();
+      navigator.closeLandmarkPack();
+    } else {
+      navigateToScreen('achievements');
+    }
+  }
+
   /** 月次レポート画面へ移動する。無料ユーザーはペイウォールを表示する。 */
   function openMonthlyReport(): void {
+    if (isOpeningMonthlyReportRef.current) {
+      return;
+    }
+    isOpeningMonthlyReportRef.current = true;
+    setIsOpeningMonthlyReport(true);
     // 起動直後は premiumAccessState がデフォルト値（未確定）のままの可能性があるため、
     // ボタン押下時に最新状態を取得してから判定する。
     getPremiumAccessState()
@@ -1133,6 +1272,11 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
       .catch((error: unknown) => {
         console.warn('Failed to check premium access state:', error);
         return enterMonthlyReportOrPrompt(premiumAccessState.isPlusActive);
+      })
+      .finally(() => {
+        // レポート画面へ遷移した後、またはペイウォール・アラートを出した後にボタンを戻す。
+        isOpeningMonthlyReportRef.current = false;
+        setIsOpeningMonthlyReport(false);
       });
   }
 
@@ -1176,6 +1320,38 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     } else {
       navigateToScreen('monthlyReport');
     }
+  }
+
+  /**
+   * 年間レポート画面へ移動する。
+   * 公開期間中でまだ集計中なら、ストーリーは開かず「集計中」ダイアログを出す(完成したら通知で知らせる)。
+   * 表示できるレポートがない(公開期間外・記録不足)なら何もしない。
+   */
+  function openAnnualReport(): void {
+    if (!annualReportState.availableReport) {
+      if (annualReportState.isAggregating) {
+        setIsAnnualReportAggregatingDialogVisible(true);
+      }
+      return;
+    }
+    annualReportState.onReportOpened();
+    if (navigator?.openAnnualReport) {
+      triggerLightImpactHaptic();
+      navigator.openAnnualReport();
+    } else {
+      navigateToScreen('annualReport');
+    }
+  }
+
+  /** 年間レポート画面を閉じて地図へ戻る。 */
+  function closeAnnualReport(): void {
+    annualReportState.onReportClosed();
+    openMap();
+  }
+
+  /** 閉じるボタンを使わずに年間レポート画面を離れたときの後処理。すでに画面は離れているため遷移しない。 */
+  function notifyAnnualReportLeft(): void {
+    annualReportState.onReportClosed();
   }
 
   /** 設定画面へ移動する。 */
@@ -1269,10 +1445,19 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
       let result: GpxImportResult;
       try {
         setGpxImportProgressStage('saving');
-        result = await importLocationPointsFromGpx(pointsToImport, pickedFile.fileName);
+        // 取り込み開始時点の通算距離へ、コミット済みチャンクの累積距離を足してODOをリアルタイム更新する
+        const odometerStartDistanceMeters = distance;
+        result = await importLocationPointsFromGpx(pointsToImport, pickedFile.fileName, {
+          onProgress: ({ importedDistanceMeters }) => {
+            setGpxImportOdometerDistanceMeters(odometerStartDistanceMeters + importedDistanceMeters);
+          },
+        });
       } finally {
         // 成否にかかわらず優先モードを解除し、退避分をまとめて取り込む。
-        await flushLocationsBufferedDuringGpxImport({ getActiveStayPlaces: getActiveStayPlacesForRecording }).catch((error: unknown) => {
+        await flushLocationsBufferedDuringGpxImport({
+          getActiveStayPlaces: getActiveStayPlacesForRecording,
+          getLandmarkDetection: getLandmarkDetectionSnapshotForRecording,
+        }).catch((error: unknown) => {
           console.warn('Failed to flush buffered locations after GPX import:', error);
         });
       }
@@ -1360,6 +1545,10 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     hasAnyLocationPoints,
     monthlyReportPoints,
     monthlyAreaReport,
+    annualReport: annualReportState.availableReport,
+    annualReportDaysLeft: annualReportState.daysLeft,
+    isAnnualReportAggregating: annualReportState.isAggregating,
+    isAnnualReportAggregatingDialogVisible,
     stayPlaces,
     activeStayPlaces,
     stayPlacesStatus,
@@ -1425,6 +1614,8 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     activeAchievementNotification,
     closeAchievementUnlockModal,
     shareAchievementToX,
+    landmarkPackItems,
+    getLandmarkPackDetail,
     premiumAccessState,
     revenueCatAppUserId,
     premiumOfferingSummary,
@@ -1471,7 +1662,14 @@ export function AppStateProvider({ children, navigator, currentScreenMode }: App
     openMap,
     openDailyLogs,
     openAchievements,
+    openLandmarkPack,
+    closeLandmarkPack,
     openMonthlyReport,
+    isOpeningMonthlyReport,
+    openAnnualReport,
+    closeAnnualReportAggregatingDialog,
+    closeAnnualReport,
+    notifyAnnualReportLeft,
     openSettings,
     openStayPlaces,
     openFirstLaunchTutorial,

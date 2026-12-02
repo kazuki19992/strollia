@@ -140,6 +140,9 @@ export function createSettingsStyles(theme: AppTheme) {
       fontWeight: '400',
       lineHeight: 20,
     },
+    appListItemFooter: {
+      marginTop: 8,
+    },
     appListItemSubtitle: {
       color: settingsMuted,
       fontSize: 14,
@@ -156,6 +159,18 @@ export function createSettingsStyles(theme: AppTheme) {
       fontSize: 15,
       fontWeight: '400',
       lineHeight: 20,
+    },
+    // titleAccessory を差したときのタイトル行。ラベルが収まらない場合は次の行へ折り返す
+    appListItemTitleRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    // タイトル行の中では幅いっぱいに伸ばさず、ラベルをタイトルのすぐ横に置く
+    appListItemTitleInRow: {
+      flex: 0,
+      flexShrink: 1,
     },
     appListItemTitleProminent: {
       fontSize: 23,
@@ -307,6 +322,22 @@ export function createSettingsStyles(theme: AppTheme) {
     settingsSubscriptionActions: {
       gap: 16,
     },
+    settingsSubscriptionColumns: {
+      alignItems: 'stretch',
+      flexDirection: 'row',
+      gap: 16,
+    },
+    settingsSubscriptionTextColumn: {
+      flex: 1,
+      gap: 16,
+      justifyContent: 'space-between',
+    },
+    settingsSubscriptionActionsBottom: {
+      gap: 16,
+    },
+    settingsSubscriptionImageColumn: {
+      flex: 1,
+    },
     settingsSubscriptionRow: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -442,6 +473,10 @@ export function createSettingsStyles(theme: AppTheme) {
       fontSize: 11,
       fontWeight: '400',
       lineHeight: 14,
+    },
+    // DescriptionText を中央揃えにするときに formItemDescription へ重ねる
+    descriptionTextCentered: {
+      textAlign: 'center',
     },
     formItemTitle: {
       color: settingsText,

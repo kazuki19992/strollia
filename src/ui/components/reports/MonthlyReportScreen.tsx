@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Pressable, SafeAreaView, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 
@@ -21,6 +21,9 @@ import { MonthlyReportScrollIndicator } from './MonthlyReportScrollIndicator';
 import { NewRecordPill } from './NewRecordPill';
 import { ShareBranding } from '@/ui/components/ShareBranding';
 import { ShareButton } from '@/ui/components/ShareButton';
+import { createStyles } from '@/ui/appStyles';
+import { Dialog } from '@/ui/components/Dialog';
+import { IndeterminateProgressBar } from '@/ui/components/IndeterminateProgressBar';
 import { reportStyles } from './reportStyles';
 
 /** 月次レポート画面のprops。 */
@@ -106,7 +109,8 @@ export function MonthlyReportScreen({
     resolvedStayPlacesStatus === 'ready' && activeStayPlaces != null && hasValidStayPlacePrivacyConfiguration(activeStayPlaces);
   const { height } = useWindowDimensions();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const reportCaptureRef = useRef<View | null>(null);
+  const reportCaptureRef = useRef<ComponentRef<typeof View> | null>(null);
+  const isSharingReportRef = useRef(false);
   const [isSharingReport, setIsSharingReport] = useState(false);
   const report = useMemo(() => createMonthlyReport(dailyLogs, points, getPreviousReportMonth()), [dailyLogs, points]);
   const summary = useMemo(() => createMonthlyDistanceSummary(dailyLogs, report), [dailyLogs, report]);
@@ -130,13 +134,16 @@ export function MonthlyReportScreen({
   const backgroundColor = theme.name === 'dark' ? '#111111' : '#ffffff';
   const shareButtonBackgroundColor = theme.name === 'dark' ? '#f7f2ea' : '#333333';
   const shareButtonTextColor = theme.name === 'dark' ? '#111111' : '#ffffff';
+  const dialogStyles = useMemo(() => createStyles(theme), [theme]);
 
   /** レポートのスクロール本文全体をPNG化して共有する。 */
   async function shareReportImage(): Promise<void> {
-    if (!reportCaptureRef.current || isSharingReport || !isSharePrivacyReady) {
+    if (!reportCaptureRef.current || isSharingReportRef.current || !isSharePrivacyReady) {
       return;
     }
 
+    // state更新の描画反映前に届く連続タップも遮断するため、同期的にロックする。
+    isSharingReportRef.current = true;
     setIsSharingReport(true);
 
     await shareViewAsPng(reportCaptureRef, {
@@ -144,7 +151,10 @@ export function MonthlyReportScreen({
       errorFallbackMessage: 'レポート画像を共有できませんでした。',
       // キャプチャ前にReact Nativeの描画反映を1フレーム待つ。
       onBeforeCapture: () => new Promise((resolve) => requestAnimationFrame(() => resolve())),
-      onFinally: () => setIsSharingReport(false),
+      onFinally: () => {
+        isSharingReportRef.current = false;
+        setIsSharingReport(false);
+      },
     });
   }
 
@@ -367,6 +377,20 @@ export function MonthlyReportScreen({
           <Feather name="x" size={26} color="#777777" />
         </Pressable>
       </SafeAreaView>
+
+      <Dialog
+        visible={isSharingReport}
+        title={['レポートを', '生成しています…']}
+        dismissible={false}
+        swipeToClose={false}
+        styles={dialogStyles}
+        onClose={() => undefined}
+      >
+        <View style={dialogStyles.gifRangeContent}>
+          <Text style={dialogStyles.gifProgressBody}>少しお待ちください。</Text>
+          <IndeterminateProgressBar styles={dialogStyles} animating={isSharingReport} />
+        </View>
+      </Dialog>
     </View>
   );
 }

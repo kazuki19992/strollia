@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 import { animateDialogResize } from '@/ui/components/Dialog';
 import { FirstLaunchTutorialDialog } from '@/ui/components/FirstLaunchTutorialDialog';
+import { lightTheme } from '@/theme/theme';
 
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@/ui/components/ConfettiOverlay', () => ({ ConfettiOverlay: () => null }));
@@ -34,21 +35,22 @@ describe('FirstLaunchTutorialDialog のサイズ変化アニメーション', ()
     jest.restoreAllMocks();
   });
 
-  it('「次へ」でステップを変える直前にリサイズアニメーションを設定する', () => {
+  it('「次へ」でステップを変える直前にリサイズアニメーションを設定する', async () => {
     const spy = jest.spyOn(LayoutAnimation, 'configureNext').mockImplementation(() => undefined);
 
-    render(
+    await render(
       <FirstLaunchTutorialDialog
         visible
         styles={styles}
+        theme={lightTheme}
         onComplete={() => undefined}
         crashReportingEnabled
         onUpdateCrashReportingEnabled={() => undefined}
       />,
     );
 
-    act(() => {
-      fireEvent.press(screen.getByLabelText('次へ'));
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('次へ'));
     });
 
     expect(spy).toHaveBeenCalled();

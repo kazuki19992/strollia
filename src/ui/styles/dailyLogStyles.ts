@@ -12,6 +12,44 @@ export function createDailyLogStyles(theme: AppTheme) {
   const { colors } = theme;
   const { settingsText, settingsMuted, settingsBorder } = getSettingsDerivedColors(theme);
   return {
+    // Altitude profile
+    altitudeProfilePlotRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    altitudeProfileChart: {
+      flex: 1,
+      height: 160,
+    },
+    altitudeProfileYAxis: {
+      height: 160,
+      justifyContent: 'space-between',
+      width: 48,
+    },
+    altitudeProfileAxisLabel: {
+      color: settingsMuted,
+      fontSize: 12,
+      fontWeight: '400',
+      lineHeight: 16,
+    },
+    altitudeProfileTimeLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginLeft: 56,
+    },
+    altitudeProfileTimeLabel: {
+      color: settingsMuted,
+      fontSize: 12,
+      fontWeight: '400',
+      lineHeight: 16,
+    },
+    altitudeProfileEmptyText: {
+      color: settingsMuted,
+      fontSize: 15,
+      fontWeight: '400',
+      lineHeight: 20,
+    },
+
     // Daily log list
     dailyEmptyCard: {
       backgroundColor: colors.card,
@@ -33,6 +71,14 @@ export function createDailyLogStyles(theme: AppTheme) {
     dailyLogDetailContent: {
       gap: 28,
       paddingBottom: 34,
+    },
+    // 横画面の右ペイン。地図(flex)が残り高さを占め、シークバー・GIFボタンをその下に置く
+    dailyLogDetailMapPane: {
+      flex: 1,
+      gap: 18,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+      paddingTop: 24,
     },
     dailyLogDetailPlusLabel: {
       color: theme.colors.routeMapEmptyText,
@@ -143,6 +189,14 @@ export function createDailyLogStyles(theme: AppTheme) {
       height: 332,
       overflow: 'hidden',
       width: '100%',
+    },
+    // fillHeight時にrouteMapFrame/routeMapEmptyPanelへ重ね、固定高さ332を打ち消して親いっぱいに広げる
+    routeMapFrameFill: {
+      flex: 1,
+      height: undefined,
+      // 右ペインはスクロールしないため、短いウィンドウでは地図側だけを縮めて
+      // シークバー・GIFボタンを画面内に残す(下限を設けると操作部が画面外へ押し出される)。
+      minHeight: 0,
     },
     routeTimeline: {
       gap: 18,
@@ -358,13 +412,6 @@ export function createDailyLogStyles(theme: AppTheme) {
       borderRadius: 999,
       height: '100%' as unknown as number,
     },
-    gifProgressTitle: {
-      color: colors.text,
-      fontSize: 18,
-      fontWeight: '900',
-      marginBottom: 8,
-      textAlign: 'center',
-    },
     gifProgressTrack: {
       backgroundColor: theme.name === 'dark' ? '#4b4b4b' : '#e0e0e0',
       borderRadius: 999,
@@ -383,12 +430,6 @@ export function createDailyLogStyles(theme: AppTheme) {
     gifRangeContent: {
       gap: 12,
       width: '100%' as unknown as number,
-    },
-    gifRangeTitle: {
-      color: colors.text,
-      fontSize: 18,
-      fontWeight: '900',
-      textAlign: 'center',
     },
     gpxImportOdometer: {
       alignItems: 'baseline',

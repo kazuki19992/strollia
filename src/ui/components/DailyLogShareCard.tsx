@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { type ComponentRef, forwardRef } from 'react';
 import { Text, View } from 'react-native';
 
 import type { DailyDetailReport } from '@/features/reports/dailyReport';
@@ -19,6 +19,8 @@ export type DailyLogShareCardProps = {
   activeStayPlaces: StayPlace[] | null;
   /** 地図の表示範囲の基準にするポイント。 */
   regionPoints: LocationPoint[];
+  /** 時刻スライダーの影響を受けない1日全体の高度表示用ポイント。 */
+  altitudePoints: readonly LocationPoint[];
   /** Plus課金状態。 */
   isPlusActive: boolean;
   /** 移動距離の表示ラベル。 */
@@ -43,12 +45,13 @@ export type DailyLogShareCardProps = {
  * 共有画像をキャプチャするための、画面外にマウントする日別記録カード。
  * 画面上のスライダーや共有ボタンを含まないため、共有時にUIが消えることなくキャプチャできる。
  */
-export const DailyLogShareCard = forwardRef<View, DailyLogShareCardProps>(function DailyLogShareCard(
+export const DailyLogShareCard = forwardRef<ComponentRef<typeof View>, DailyLogShareCardProps>(function DailyLogShareCard(
   {
     width,
     points,
     activeStayPlaces,
     regionPoints,
+    altitudePoints,
     isPlusActive,
     distanceLabel,
     routeEndpointsLabel,
@@ -81,7 +84,10 @@ export const DailyLogShareCard = forwardRef<View, DailyLogShareCardProps>(functi
           routeEndpointsLabel={routeEndpointsLabel}
           dailyDetailReport={dailyDetailReport}
           isLoadingDetail={isLoadingDetail}
+          altitudePoints={altitudePoints}
+          showAltitudeUnavailableMessage={false}
           styles={styles}
+          theme={theme}
         />
         {/* おもいで（実績）の下に、日付（左下）とブランディング（右下）を同じ行で重ならないよう配置する。 */}
         <View style={styles.dailyLogShareFooter}>

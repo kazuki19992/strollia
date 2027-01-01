@@ -12,10 +12,10 @@ index 988874d..b533cae 100644
 
    # Ignore the Purchases.framework that would get downloaded by the download script, meant for
 diff --git a/node_modules/react-native-purchases/ios/RNPurchases.m b/node_modules/react-native-purchases/ios/RNPurchases.m
-index ea548a9..46365c8 100644
+index ea548a9..d451307 100644
 --- a/node_modules/react-native-purchases/ios/RNPurchases.m
 +++ b/node_modules/react-native-purchases/ios/RNPurchases.m
-@@ -5,15 +5,18 @@
+@@ -5,13 +5,15 @@
  //
 
  #import "RNPurchases.h"
@@ -31,11 +31,17 @@ index ea548a9..46365c8 100644
 +@interface RNPurchases () <RCPurchasesDelegate, RCTCallInvokerModule>
 
  @property (nonatomic, retain) NSMutableArray<StartPurchaseBlock> *defermentBlocks;
-+@property (nonatomic, strong, nullable) RCTCallInvoker *callInvoker;
 
- @end
+@@ -33,6 +35,8 @@ - (id)mappingNSNullToNil;
 
-@@ -251,7 +254,13 @@ - (void)sendEventWithName:(NSString *)name body:(id)body {
+ @implementation RNPurchases
+
++@synthesize callInvoker = _callInvoker;
++
+ - (dispatch_queue_t)methodQueue {
+     return dispatch_get_main_queue();
+ }
+@@ -251,7 +255,13 @@ - (void)sendEventWithName:(NSString *)name body:(id)body {
  RCT_REMAP_METHOD(getCustomerInfo,
                   customerInfoWithResolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject) {

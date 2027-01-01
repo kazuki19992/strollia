@@ -41,4 +41,21 @@ describe('依存パッケージのネイティブパッチ', () => {
     expect(getPermissionsBody).toContain('Task.detached');
     expect(getPermissionsBody).not.toContain('getNotificationSettings {');
   });
+
+  it('iOSのRevenueCatは顧客情報の成功・失敗をJavaScriptの実行キューで通知する', () => {
+    const purchasesDirectory = join(ROOT_DIR, 'node_modules/react-native-purchases');
+    const source = readFileSync(join(purchasesDirectory, 'ios/RNPurchases.m'), 'utf8');
+    const customerInfoMethod = source.slice(
+      source.indexOf('RCT_REMAP_METHOD(getCustomerInfo,'),
+      source.indexOf('RCT_EXPORT_METHOD(enableAdServicesAttributionTokenCollection)'),
+    );
+
+    expect(source).toContain('<RCPurchasesDelegate, RCTCallInvokerModule>');
+    expect(customerInfoMethod).toMatch(/RNPurchasesInvokeOnJavaScript\(callInvoker, \^\{\s+completion\(response, error\);/);
+
+    const scheduler = readFileSync(join(purchasesDirectory, 'ios/RNPurchasesJavaScriptCompletion.mm'), 'utf8');
+    expect(scheduler).toMatch(/invoker->invokeAsync\(\[completion\].*\{ completion\(\); \}\)/);
+    const podspec = readFileSync(join(purchasesDirectory, 'RNPurchases.podspec'), 'utf8');
+    expect(podspec).toContain('"ios/**/*.{h,m,mm,swift}"');
+  });
 });

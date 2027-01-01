@@ -1,0 +1,87 @@
+diff --git a/node_modules/react-native-purchases/RNPurchases.podspec b/node_modules/react-native-purchases/RNPurchases.podspec
+index 988874d..b533cae 100644
+--- a/node_modules/react-native-purchases/RNPurchases.podspec
++++ b/node_modules/react-native-purchases/RNPurchases.podspec
+@@ -13,7 +13,7 @@ Pod::Spec.new do |spec|
+   spec.platforms     = {:ios => "13.0", :tvos => "13.0"}
+
+   spec.source       = { :git => "https://github.com/RevenueCat/react-native-purchases.git" }
+-  spec.source_files = "ios/**/*.{h,m,swift}"
++  spec.source_files = "ios/**/*.{h,m,mm,swift}"
+   spec.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+
+   # Ignore the Purchases.framework that would get downloaded by the download script, meant for
+diff --git a/node_modules/react-native-purchases/ios/RNPurchases.m b/node_modules/react-native-purchases/ios/RNPurchases.m
+index ea548a9..46365c8 100644
+--- a/node_modules/react-native-purchases/ios/RNPurchases.m
++++ b/node_modules/react-native-purchases/ios/RNPurchases.m
+@@ -5,15 +5,18 @@
+ //
+
+ #import "RNPurchases.h"
++#import "RNPurchasesJavaScriptCompletion.h"
++#import <React/RCTCallInvokerModule.h>
+
+ @import StoreKit;
+
+ typedef void (^PurchaseCompletedBlock)(RCStoreTransaction *, RCCustomerInfo *, NSError *, BOOL);
+ typedef void (^StartPurchaseBlock)(PurchaseCompletedBlock);
+
+-@interface RNPurchases () <RCPurchasesDelegate>
++@interface RNPurchases () <RCPurchasesDelegate, RCTCallInvokerModule>
+
+ @property (nonatomic, retain) NSMutableArray<StartPurchaseBlock> *defermentBlocks;
++@property (nonatomic, strong, nullable) RCTCallInvoker *callInvoker;
+
+ @end
+
+@@ -251,7 +254,13 @@ - (void)sendEventWithName:(NSString *)name body:(id)body {
+ RCT_REMAP_METHOD(getCustomerInfo,
+                  customerInfoWithResolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject) {
+-    [RCCommonFunctionality getCustomerInfoWithCompletionBlock:[self getResponseCompletionBlockWithResolve:resolve reject:reject]];
++    RCTCallInvoker *callInvoker = self.callInvoker;
++    void (^completion)(NSDictionary *, RCErrorContainer *) = [self getResponseCompletionBlockWithResolve:resolve reject:reject];
++    [RCCommonFunctionality getCustomerInfoWithCompletionBlock:^(NSDictionary *response, RCErrorContainer *error) {
++        RNPurchasesInvokeOnJavaScript(callInvoker, ^{
++            completion(response, error);
++        });
++    }];
+ }
+
+ RCT_EXPORT_METHOD(enableAdServicesAttributionTokenCollection)
+diff --git a/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.h b/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.h
+new file mode 100644
+index 0000000..2e57bd4
+--- /dev/null
++++ b/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.h
+@@ -0,0 +1,7 @@
++#import <Foundation/Foundation.h>
++
++@class RCTCallInvoker;
++
++/// JavaScript の実行キューでネイティブ Promise の完了処理を呼ぶ。
++FOUNDATION_EXPORT void RNPurchasesInvokeOnJavaScript(RCTCallInvoker *_Nullable callInvoker,
++                                                   dispatch_block_t _Nonnull completion);
+diff --git a/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.mm b/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.mm
+new file mode 100644
+index 0000000..4bc82fe
+--- /dev/null
++++ b/node_modules/react-native-purchases/ios/RNPurchasesJavaScriptCompletion.mm
+@@ -0,0 +1,16 @@
++#import "RNPurchasesJavaScriptCompletion.h"
++
++#import <React/RCTCallInvoker.h>
++
++void RNPurchasesInvokeOnJavaScript(RCTCallInvoker *callInvoker, dispatch_block_t completion) {
++    if (callInvoker != nil) {
++        if (auto invoker = [callInvoker callInvoker]) {
++            // STROLLIA-P: React Native が未使用の Promise コールバックを解放する処理を
++            // JavaScript の実行キューに置き、メインスレッドでのロック競合を避ける。
++            invoker->invokeAsync([completion](facebook::jsi::Runtime &) { completion(); });
++            return;
++        }
++    }
++
++    completion();
++}

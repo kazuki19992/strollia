@@ -194,6 +194,12 @@ Strollia shows this action for Plus users in Settings. Keep the existing restore
 - Restore completed without entitlement: tell the user no Strollia Plus purchase was found.
 - Customer Center error: keep Settings usable and show a short setup/retry message.
 
+### iOS CustomerInfo completion
+
+In STROLLIA-P, the main thread was handling the RevenueCat `getCustomerInfo` completion and releasing a React Native Promise callback while the JavaScript thread was waiting to register a new callback in the same collection. The `react-native-purchases@10.16.0` patch sends this completion through React Native's JavaScript call invoker before resolving or rejecting the Promise. It is applied by `patch-package` and compiled into the iOS `RNPurchases` pod.
+
+Revisit the patch when the app adopts a React Native version that includes the upstream callback lifetime fix. Verify a cold launch with CustomerInfo success and failure in an iOS build on the affected OS version. [Sentry STROLLIA-P](https://kushida-software.sentry.io/issues/STROLLIA-P) · [React Native callback lifetime fix](https://github.com/react/react-native/pull/59670)
+
 ## 12. Verification
 
 Run local verification after any RevenueCat integration change:
